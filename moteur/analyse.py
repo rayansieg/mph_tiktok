@@ -436,11 +436,7 @@ def feints(mt, owner):
     return out
 
 
-def main():
-    m = load(sys.argv[1])
-    home_name = sys.argv[3]
-    home_pid = next(int(k) for k, v in m["players"].items() if v["name"] == home_name)
-    mt = Match(m, home_pid)
+def collect(mt):
     tch = touches(mt)
     gl = goal_events(mt, tch)
     sh = shots(mt, tch, gl)
@@ -489,6 +485,15 @@ def main():
         x["clock"] = float(mt.clock[x["focus"]])
         x["period"] = int(mt.period[x["focus"]])
     moments.sort(key=lambda x: x["focus"])
+    return moments, tch, sh
+
+
+def main():
+    m = load(sys.argv[1])
+    home_name = sys.argv[3]
+    home_pid = next(int(k) for k, v in m["players"].items() if v["name"] == home_name)
+    mt = Match(m, home_pid)
+    moments, tch, sh = collect(mt)
     split = mt.period_split()
     out = {"moments": moments, "touches": len(tch), "shots": len(sh), "period_split": int(split),
            "final": mt.cumulative_score(mt.n - 1), "home_team_period": {"1": int(mt.home_team_at[0]), "2": int(mt.home_team_at[-1])}}

@@ -60,35 +60,35 @@ def voice_cuts(plan, offset, words, mute, lead=0.0):
 
 def main():
     plan = json.load(open(sys.argv[1]))
-    m = json.load(open(sys.argv[2]))
-    video, out, home = sys.argv[3], sys.argv[4], sys.argv[5]
-    cfg = json.load(open(sys.argv[6])) if len(sys.argv) > 6 else None
+    source, video, out = sys.argv[2], sys.argv[3], sys.argv[4]
+    cfg = json.load(open(sys.argv[5])) if len(sys.argv) > 5 else None
     fps = plan["fps"]
     frames = plan["frames"]
     n = len(frames)
     dur = n / fps
-    home_pid = next(int(k) for k, v in m["players"].items() if v["name"] == home)
-    mt = analyse.Match(m, home_pid)
-    kicks = {int(mt.frame[t["i"]]): t["dv"] for t in analyse.touches(mt) if t["kick"]}
+    kicks, buts = {}, {}
+    for rec in plan.get("recs", [0]):
+        m = json.load(open(os.path.join(source, "%s.json" % rec) if os.path.isdir(source) else source))
+        mt = analyse.Match(m, sorted({p[0] for x in m["ticks"] for p in x[9]})[0])
+        kicks[rec] = {int(mt.frame[t["i"]]) for t in analyse.touches(mt) if t["kick"]}
+        buts[rec] = {int(mt.frame[i]) for i in range(1, mt.n) if mt.state[i] == 2 and mt.state[i - 1] == 1}
     kick, goal = decode(os.path.join(SONS, "kick.wav")), decode(os.path.join(SONS, "goal.wav"))
     fx = np.zeros(int(dur * SR) + SR, np.float32)
-    prev_f, prev_score, last_kick = None, None, -1.0
+    prev, last_kick = None, -1.0
     for i, st in enumerate(frames):
         t = i / fps
-        f = st["f"]
-        h = st["hud"]
-        score = (h["home"], h["away"])
+        rec, f = st.get("rec", 0), st["f"]
         if st.get("final"):
-            prev_f = None
+            prev = None
             continue
-        if prev_f is not None and 0 < f - prev_f <= 3:
-            for kf in range(prev_f + 1, f + 1):
-                if kf in kicks and t - last_kick > 0.1:
+        if prev is not None and prev[0] == rec and 0 < f - prev[1] <= 3:
+            for kf in range(prev[1] + 1, f + 1):
+                if kf in kicks[rec] and t - last_kick > 0.1:
                     add(fx, kick, t, 0.8 if not st.get("replay") else 0.5)
                     last_kick = t
-        if prev_score is not None and score != prev_score and not st.get("replay"):
-            add(fx, goal, t, 1.0)
-        prev_f, prev_score = f, score
+                if kf in buts[rec] and not st.get("replay"):
+                    add(fx, goal, t, 1.0)
+        prev = (rec, f)
     voice = np.zeros_like(fx)
     cuts = []
     if cfg:
@@ -117,7 +117,7 @@ def main():
                    ["-af", "volume=%.2fdB,alimiter=limit=0.84:level=false,aformat=channel_layouts=stereo" % (-14.0 - mesure), "-map", "0:v", "-map", "1:a",
                     "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-ar", str(SR), "-movflags", "+faststart", out], check=True)
     os.remove(tmp)
-    print("ok", out, "frappes", sum(1 for _ in kicks), "voix", len(cuts))
+    print("ok", out, "voix", len(cuts))
 
 
 if __name__ == "__main__":

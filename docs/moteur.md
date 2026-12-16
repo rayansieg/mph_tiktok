@@ -7,7 +7,7 @@ node moteur/extract.js match.hbr2 travail/match.json
 python3 moteur/analyse.py travail/match.json travail/moments.json <pseudo d'un joueur à domicile>
 python3 moteur/plan.py travail/match.json travail/moments.json selection.json travail/plan.json
 node moteur/render.js match.hbr2 travail/plan.json travail/video.mp4
-python3 moteur/mixage.py travail/plan.json travail/match.json travail/video.mp4 resume.mp4 <pseudo domicile> [voix.json]
+python3 moteur/mixage.py travail/plan.json travail/match.json travail/video.mp4 resume.mp4 [voix.json]
 ```
 
 | Fichier | Rôle |
@@ -23,8 +23,22 @@ python3 moteur/mixage.py travail/plan.json travail/match.json travail/video.mp4 
 
 `docs/exemple-selection.json` montre le format de la sélection de moments.
 
+## Match officiel en plusieurs recs
+
+Le site sert publiquement les matchs validés : `GET /api/matches/<id>/replay` (pistes, buts officiels) et `GET /api/replays/<id>` (fichier `.hbr2`). Avec ce JSON (`officiel.json`), les recs et leur extraction dans un même dossier :
+
+```bash
+for r in dossier/*.hbr2; do node moteur/extract.js $r ${r%.hbr2}.json; done
+python3 moteur/officiel.py dossier/officiel.json dossier docs/exemple-meta.json dossier/plan.json
+node moteur/render.js dossier dossier/plan.json travail/video.mp4
+python3 moteur/mixage.py dossier/plan.json dossier travail/video.mp4 resume.mp4
+```
+
+`officiel.py` prend les buts, buteurs et passeurs du site, déduit le camp de chaque équipe piste par piste, gère prolongations et tirs au but, et ajoute les meilleurs moments hors buts.
+
 ## Limites connues
 
-- Un seul rec par match ; les camps sont déduits d'un pseudo, pas de l'API du site.
+- Les pénaltys accordés en cours de match (piste « Penalty ») ne sont pas encore montés ; un match saisi sans replay sur le site ne peut pas être résumé.
+- Tags, couleurs et étape viennent d'un fichier `meta.json` écrit à la main.
 - `sync_son.py` et l'intégration du commentaire ne sont pas encore testés sur un match complet.
 - Pas encore de service, d'accroche, de mise en contexte, de sous-titres ni d'écrans de fin.

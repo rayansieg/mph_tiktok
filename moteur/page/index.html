@@ -106,25 +106,33 @@ const last = {};
 
 function load(name) { return new Promise((ok, ko) => { const i = new Image(); i.onload = () => ok(i); i.onerror = ko; i.src = 'img/' + name + '.png'; }); }
 
-window.setup = async function (b64, meta) {
+const lecteurs = {};
+
+window.setup = async function (recs, meta) {
   await document.fonts.ready;
   api = window.abcHaxballAPI(window);
-  const bin = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
   const images = { grass: await load('grass'), concrete: await load('concrete'), concrete2: await load('concrete2'), typing: await load('typing') };
-  renderer = new window.HaxDefaultRenderer(api, { canvas, images, paintGame: true });
-  reader = api.Replay.read(bin, { render() {} }, { requestAnimationFrame: (cb) => { rafQueue.push(cb); return rafQueue.length; }, cancelAnimationFrame: () => {} });
-  reader.setSpeed(0);
-  renderer.room = reader;
-  renderer.followMode = false;
-  renderer.restrictCameraOrigin = true;
-  renderer.showChatIndicators = false;
-  renderer.initialize();
+  for (const id of Object.keys(recs)) {
+    const bin = Uint8Array.from(atob(recs[id]), (c) => c.charCodeAt(0));
+    const rd = api.Replay.read(bin, { render() {} }, { requestAnimationFrame: (cb) => { rafQueue.push(cb); return rafQueue.length; }, cancelAnimationFrame: () => {} });
+    rd.setSpeed(0);
+    const rn = new window.HaxDefaultRenderer(api, { canvas, images, paintGame: true });
+    rn.room = rd;
+    rn.followMode = false;
+    rn.restrictCameraOrigin = true;
+    rn.showChatIndicators = false;
+    rn.initialize();
+    lecteurs[id] = { rd, rn };
+  }
+  choisir(Object.keys(recs)[0]);
   $('home-tag').textContent = meta.homeTag;
   $('away-tag').textContent = meta.awayTag;
   $('stage-name').textContent = meta.stage;
   $('final-stage').textContent = meta.stage;
-  return reader.maxFrameNo;
+  return Object.keys(recs).length;
 };
+
+function choisir(id) { const l = lecteurs[id]; reader = l.rd; renderer = l.rn; }
 
 function pump() { const q = rafQueue; rafQueue = []; const t = performance.now(); q.forEach((cb) => cb(t)); }
 
@@ -152,6 +160,7 @@ function svgArrow(a, b, label) {
 }
 
 window.draw = function (s) {
+  if (s.rec !== undefined && lecteurs[s.rec]) choisir(s.rec);
   seek(s.f);
   renderer.extrapolation = s.ext || 0;
   const z = s.zoom;
@@ -185,6 +194,7 @@ window.draw = function (s) {
   const fin = s.final;
   $('final').classList.toggle('show', !!fin);
   if (fin) {
+    if (fin.note) $('final-stage').textContent = fin.note;
     $('final-home').textContent = fin.homeName; $('final-away').textContent = fin.awayName;
     $('final-sh').textContent = fin.home; $('final-sa').textContent = fin.away;
     $('final-sh').style.background = fin.homeColor; $('final-sa').style.background = fin.awayColor;

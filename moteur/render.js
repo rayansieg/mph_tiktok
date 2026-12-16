@@ -10,8 +10,13 @@ const [, , replayPath, planPath, outPath, onlyFrames] = process.argv;
   const page = await browser.newPage({ viewport: { width: 1080, height: 1920 }, deviceScaleFactor: 1 });
   page.on('pageerror', (e) => console.error('page error:', e.message));
   await page.goto('file://' + __dirname + '/page/index.html');
-  const b64 = fs.readFileSync(replayPath).toString('base64');
-  await page.evaluate(([b, m]) => window.setup(b, m), [b64, plan.meta]);
+  const recs = {};
+  if (fs.statSync(replayPath).isDirectory()) {
+    for (const id of plan.recs) recs[id] = fs.readFileSync(replayPath + '/' + id + '.hbr2').toString('base64');
+  } else {
+    recs[0] = fs.readFileSync(replayPath).toString('base64');
+  }
+  await page.evaluate(([r, m]) => window.setup(r, m), [recs, plan.meta]);
   const frames = plan.frames;
   if (onlyFrames) {
     for (const n of onlyFrames.split(',').map(Number)) {

@@ -171,94 +171,97 @@ def team_name(home_scored, names):
     return names[0] if home_scored else names[1]
 
 
+def segment(b, tl, cam, mo, names):
+    kind = mo["kind"]
+    focus = tl.idx(mo["frame"])
+    b.segments.append({"t": round(b.t(), 2), "kind": kind, "label": mo["label"]})
+    b.add_sfx("transition")
+    if kind == "but":
+        i0 = max(tl.idx(mo["frame"]) - int(3.8 * FPS_SIM), focus - 9 * FPS_SIM)
+        st = mo.get("start")
+        if st is not None:
+            i0 = max(i0, st)
+        i1 = min(tl.n - 1, focus + int(1.1 * FPS_SIM))
+        shot = focus - int(1.0 * FPS_SIM)
+        path = cam.path(i0, i1, lambda i: VIEW_CLOSE if i >= shot else VIEW_BASE)
+        who = mo["scorer"] or "?"
+        own = mo["own"]
+        pill = "BUT CONTRE SON CAMP" if own else "BUT !"
+        scored_by = team_name(mo["home_scored"], names)
+        sub = scored_by + " · " + str(tl.minute(focus)) + "e"
+        if mo.get("assist") and not own:
+            sub = "passe de " + mo["assist"] + " · " + sub
+        cap = caption_after(focus, pill, who, sub)
+        b.play(i0, i1, lambda i: 1.0, path, cap)
+        b.add_sfx("goal", at=(len(b.frames) - (i1 - focus) / 2) / FPS_OUT)
+        if mo.get("replay"):
+            r0 = focus - int(1.9 * FPS_SIM)
+            r1 = focus + int(0.25 * FPS_SIM)
+            rpath = cam.path(r0 - 60, r1, lambda i: VIEW_REPLAY)
+            b.add_sfx("replay")
+            after_hud = tl.hud(min(tl.n - 1, focus + 2))
+            b.play(r0, r1, lambda i: 0.45, rpath, caption_after(r0, pill, who, sub), replay=True,
+                   extra_fn=lambda st, i, k, h=after_hud: st.update({"hud": dict(h)}))
+    elif kind in ("occasion", "dribble", "feinte", "fallait_frapper"):
+        pre = {"occasion": 2.4, "dribble": 1.0, "feinte": 2.0, "fallait_frapper": 2.2}[kind]
+        post = {"occasion": 1.2, "dribble": 0.6, "feinte": 1.3, "fallait_frapper": 1.0}[kind]
+        i0 = max(0, focus - int(pre * FPS_SIM))
+        end = mo["end"] if kind == "dribble" else focus + int(post * FPS_SIM)
+        i1 = min(tl.n - 1, end)
+        slow0, slow1 = focus - int(0.3 * FPS_SIM), focus + int(0.9 * FPS_SIM)
+        if kind == "dribble":
+            slow0, slow1 = -1, -1
+        focus_pid = mo.get("victim_pid") if kind == "feinte" else None
+        path = cam.path(i0, i1, lambda i: VIEW_CLOSE if abs(i - focus) < 70 else VIEW_BASE,
+                        (lambda i: focus_pid) if focus_pid else None)
+        pill = {"occasion": mo["label"].split(" — ")[0].upper(), "dribble": "DRIBBLE", "feinte": "PARTI DANS LE VENT", "fallait_frapper": "IL FALLAIT FRAPPER"}[kind]
+        if kind == "occasion" and pill == "ARRÊT":
+            pill = "QUEL ARRÊT"
+        if kind == "occasion" and pill == "POTEAU":
+            pill = "POTEAU !"
+        text = mo["label"].split(" — ")[-1]
+        sub = None
+        if kind == "feinte":
+            text = tl.players[mo["victim_pid"]]
+            sub = "feinte de " + tl.players[mo["pid"]]
+        if kind == "occasion" and " / arrêt de " in text:
+            shooter, keeper = text.split(" / arrêt de ")
+            text = keeper
+            sub = "devant " + shooter
+        if kind == "dribble" and " élimine " in text:
+            text, beaten = text.split(" élimine ")
+            sub = "élimine " + beaten.replace(", ", " et ")
+        sub = (sub + " · " if sub else "") + str(tl.minute(focus)) + "e"
+        speed = (lambda i: 0.4 if slow0 <= i <= slow1 else 1.0)
+        ring = {}
+
+        def extra(st, i, k, focus_pid=focus_pid):
+            if focus_pid and slow0 <= i <= slow1 + 30 and i in tl.pos.get(focus_pid, {}):
+                st["ring"] = list(tl.pos[focus_pid][i])
+                st["ringR"] = 26
+        if kind == "fallait_frapper":
+            b.play(i0, focus, lambda i: 1.0, path, None)
+            bx, by = tl.ball[focus]
+            gx = 700 if mo["team"] == 1 else -700
+            gy = max(-55, min(55, by * 0.3))
+            b.add_sfx("freeze")
+            b.hold(focus, int(1.5 * FPS_OUT), path, {"pill": pill, "text": text, "sub": sub, "alpha": 1.0, "color": "#c9a227"},
+                   lambda st, k: st.update({"arrow": [[float(bx), float(by)], [gx, gy]] if k > 4 else None}))
+            b.play(focus + 1, i1, lambda i: 1.0, path, caption_after(focus, pill, text, sub, "#c9a227"), flash_in=False)
+        else:
+            if kind == "feinte":
+                b.add_sfx("whoosh", at=b.t() + (focus - i0) / 2 / FPS_OUT)
+            if kind == "occasion" and pill.startswith("POTEAU"):
+                b.add_sfx("post", at=b.t() + (focus - i0) / 2 / FPS_OUT + 0.4)
+            b.play(i0, i1, speed, path, caption_after(slow0 if slow0 > 0 else i0 + 20, pill, text, sub), extra)
+
+
 def build(m, a, names, tags, selection):
     tl = Timeline(m, a)
     cam = Camera(tl)
     b = Builder(tl, cam)
-    moms = selection
-    for mo in moms:
-        kind = mo["kind"]
-        focus = tl.idx(mo["frame"])
-        b.segments.append({"t": round(b.t(), 2), "kind": kind, "label": mo["label"]})
-        b.add_sfx("transition")
-        if kind == "but":
-            i0 = max(tl.idx(mo["frame"]) - int(3.8 * FPS_SIM), focus - 9 * FPS_SIM)
-            st = mo.get("start")
-            if st is not None:
-                i0 = max(i0, st)
-            i1 = min(tl.n - 1, focus + int(1.1 * FPS_SIM))
-            shot = focus - int(1.0 * FPS_SIM)
-            path = cam.path(i0, i1, lambda i: VIEW_CLOSE if i >= shot else VIEW_BASE)
-            who = mo["scorer"] or "?"
-            own = mo["own"]
-            pill = "BUT CONTRE SON CAMP" if own else "BUT !"
-            scored_by = team_name(mo["home_scored"], names)
-            sub = scored_by + " · " + str(tl.minute(focus)) + "e"
-            if mo.get("assist") and not own:
-                sub = "passe de " + mo["assist"] + " · " + sub
-            cap = caption_after(focus, pill, who, sub)
-            b.play(i0, i1, lambda i: 1.0, path, cap)
-            b.add_sfx("goal", at=(len(b.frames) - (i1 - focus) / 2) / FPS_OUT)
-            if mo.get("replay"):
-                r0 = focus - int(1.9 * FPS_SIM)
-                r1 = focus + int(0.25 * FPS_SIM)
-                rpath = cam.path(r0 - 60, r1, lambda i: VIEW_REPLAY)
-                b.add_sfx("replay")
-                after_hud = tl.hud(min(tl.n - 1, focus + 2))
-                b.play(r0, r1, lambda i: 0.45, rpath, caption_after(r0, pill, who, sub), replay=True,
-                       extra_fn=lambda st, i, k, h=after_hud: st.update({"hud": dict(h)}))
-        elif kind in ("occasion", "dribble", "feinte", "fallait_frapper"):
-            pre = {"occasion": 2.4, "dribble": 1.0, "feinte": 2.0, "fallait_frapper": 2.2}[kind]
-            post = {"occasion": 1.2, "dribble": 0.6, "feinte": 1.3, "fallait_frapper": 1.0}[kind]
-            i0 = max(0, focus - int(pre * FPS_SIM))
-            end = mo["end"] if kind == "dribble" else focus + int(post * FPS_SIM)
-            i1 = min(tl.n - 1, end)
-            slow0, slow1 = focus - int(0.3 * FPS_SIM), focus + int(0.9 * FPS_SIM)
-            if kind == "dribble":
-                slow0, slow1 = -1, -1
-            focus_pid = mo.get("victim_pid") if kind == "feinte" else None
-            path = cam.path(i0, i1, lambda i: VIEW_CLOSE if abs(i - focus) < 70 else VIEW_BASE,
-                            (lambda i: focus_pid) if focus_pid else None)
-            pill = {"occasion": mo["label"].split(" — ")[0].upper(), "dribble": "DRIBBLE", "feinte": "PARTI DANS LE VENT", "fallait_frapper": "IL FALLAIT FRAPPER"}[kind]
-            if kind == "occasion" and pill == "ARRÊT":
-                pill = "QUEL ARRÊT"
-            if kind == "occasion" and pill == "POTEAU":
-                pill = "POTEAU !"
-            text = mo["label"].split(" — ")[-1]
-            sub = None
-            if kind == "feinte":
-                text = tl.players[mo["victim_pid"]]
-                sub = "feinte de " + tl.players[mo["pid"]]
-            if kind == "occasion" and " / arrêt de " in text:
-                shooter, keeper = text.split(" / arrêt de ")
-                text = keeper
-                sub = "devant " + shooter
-            if kind == "dribble" and " élimine " in text:
-                text, beaten = text.split(" élimine ")
-                sub = "élimine " + beaten.replace(", ", " et ")
-            sub = (sub + " · " if sub else "") + str(tl.minute(focus)) + "e"
-            speed = (lambda i: 0.4 if slow0 <= i <= slow1 else 1.0)
-            ring = {}
-
-            def extra(st, i, k, focus_pid=focus_pid):
-                if focus_pid and slow0 <= i <= slow1 + 30 and i in tl.pos.get(focus_pid, {}):
-                    st["ring"] = list(tl.pos[focus_pid][i])
-                    st["ringR"] = 26
-            if kind == "fallait_frapper":
-                b.play(i0, focus, lambda i: 1.0, path, None)
-                bx, by = tl.ball[focus]
-                gx = 700 if mo["team"] == 1 else -700
-                gy = max(-55, min(55, by * 0.3))
-                b.add_sfx("freeze")
-                b.hold(focus, int(1.5 * FPS_OUT), path, {"pill": pill, "text": text, "sub": sub, "alpha": 1.0, "color": "#c9a227"},
-                       lambda st, k: st.update({"arrow": [[float(bx), float(by)], [gx, gy]] if k > 4 else None}))
-                b.play(focus + 1, i1, lambda i: 1.0, path, caption_after(focus, pill, text, sub, "#c9a227"), flash_in=False)
-            else:
-                if kind == "feinte":
-                    b.add_sfx("whoosh", at=b.t() + (focus - i0) / 2 / FPS_OUT)
-                if kind == "occasion" and pill.startswith("POTEAU"):
-                    b.add_sfx("post", at=b.t() + (focus - i0) / 2 / FPS_OUT + 0.4)
-                b.play(i0, i1, speed, path, caption_after(slow0 if slow0 > 0 else i0 + 20, pill, text, sub), extra)
+    for mo in selection:
+        segment(b, tl, cam, mo, names)
     last_i = tl.n - 1
     fpath = cam.path(last_i - 200, last_i, lambda i: VIEW_WIDE)
     b.add_sfx("final")

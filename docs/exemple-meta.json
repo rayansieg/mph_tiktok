@@ -1,0 +1,7 @@
+{
+ "etape": "DEMI-FINALE",
+ "domicile": {"id": 92, "nom": "Les Orphelins Sans Club", "tag": "OSC", "couleur": "#00268A"},
+ "exterieur": {"id": 91, "nom": "AS Moneycoco", "tag": "ASM", "couleur": "#9E1B11"},
+ "extras": 2,
+ "replays": [7]
+}

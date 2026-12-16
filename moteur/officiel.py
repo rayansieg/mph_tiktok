@@ -1,0 +1,274 @@
+import json
+import os
+import sys
+
+import numpy as np
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import analyse
+import plan
+
+FPS_SIM = plan.FPS_SIM
+FPS_OUT = plan.FPS_OUT
+PERIODES = {"Mi-temps 1": "1RE MT", "Mi-temps 2": "2E MT", "Prolongation 1": "PROL 1", "Prolongation 2": "PROL 2"}
+
+
+class Piste:
+    def __init__(self, ordre, track, m):
+        t = m["ticks"]
+        self.ordre = ordre
+        self.track = track
+        self.rec = int(track["source"])
+        self.label = track["label"]
+        self.base = track["clockBase"]
+        self.duree = track["periodSeconds"]
+        self.tab = track["label"].startswith("Tirs au but")
+        self.m = m
+        self.frame = np.array([x[0] for x in t])
+        self.clock = np.array([x[3] for x in t])
+        self.state = np.array([x[4] for x in t])
+        self.red = np.array([x[1] for x in t])
+        self.blue = np.array([x[2] for x in t])
+        self.ball = np.array([[x[5], x[6]] for x in t])
+        self.bvel = np.array([[x[7], x[8]] for x in t])
+        self.players = {int(k): v["name"] for k, v in m["players"].items()}
+        self.pos = {}
+        self.side = {}
+        for i, x in enumerate(t):
+            for p in x[9]:
+                self.pos.setdefault(p[0], {})[i] = (p[2], p[3])
+                self.side[p[0]] = p[1]
+        self.n = len(t)
+        self.red_team = None
+        self.match = None
+
+    def idx(self, frame):
+        return int(min(self.n - 1, max(0, np.searchsorted(self.frame, frame))))
+
+    def seconds(self, i):
+        return self.base + (0 if self.duree == 0 else min(float(self.clock[i]), self.duree))
+
+    def minute(self, i):
+        return int(self.seconds(i) // 60) + 1
+
+    def hud(self, i):
+        return self.match.hud(self, i)
+
+
+class Rencontre:
+    def __init__(self, officiel, dossier, meta):
+        self.meta = meta
+        self.home, self.away = meta["domicile"]["id"], meta["exterieur"]["id"]
+        self.pistes = []
+        for k, tr in enumerate(officiel["tracks"]):
+            p = Piste(k, tr, json.load(open(os.path.join(dossier, tr["source"] + ".json"))))
+            p.match = self
+            self.pistes.append(p)
+        self.events = []
+        for e in officiel["events"]:
+            if e["trackId"] is None or e["frame"] is None:
+                continue
+            p = self.piste_de(e["trackId"], e["frame"])
+            benef = e["teamId"] if e["type"] != "own_goal" else (self.away if e["teamId"] == self.home else self.home)
+            self.events.append(dict(e, piste=p, i=p.idx(e["frame"]), benef=benef))
+        self.events.sort(key=lambda e: (e["piste"].ordre, e["frame"]))
+        self.equipe_de = {}
+        for e in self.events:
+            p, i = e["piste"], e["i"]
+            j = max(1, i)
+            while j < p.n - 1 and p.red[j] == p.red[j - 1] and p.blue[j] == p.blue[j - 1] and j < i + 30:
+                j += 1
+            red_scored = p.red[j] > p.red[j - 1]
+            autre = self.away if e["benef"] == self.home else self.home
+            p.red_team = e["benef"] if red_scored else autre
+        for p in self.pistes:
+            if p.red_team is not None:
+                for pid, side in p.side.items():
+                    if side in (1, 2):
+                        self.equipe_de[p.players[pid]] = p.red_team if side == 1 else (self.away if p.red_team == self.home else self.home)
+        for p in self.pistes:
+            if p.red_team is None:
+                votes = [self.equipe_de.get(p.players[pid]) for pid, side in p.side.items() if side == 1]
+                votes = [v for v in votes if v]
+                p.red_team = max(set(votes), key=votes.count) if votes else self.home
+        self.tab = []
+        for p in self.pistes:
+            if p.tab:
+                but = np.where(p.state == 2)[0]
+                self.tab.append({"piste": p, "equipe": p.red_team, "but_i": int(but[0]) if len(but) else None})
+
+    def piste_de(self, source, frame):
+        cands = [p for p in self.pistes if str(p.rec) == str(source)]
+        for p in cands:
+            if p.track["start"] <= frame <= p.track["end"]:
+                return p
+        return cands[0]
+
+    def score(self, piste, i):
+        f = piste.frame[i]
+        h = a = 0
+        for e in self.events:
+            if (e["piste"].ordre, e["frame"]) <= (piste.ordre, f):
+                if e["benef"] == self.home:
+                    h += 1
+                else:
+                    a += 1
+        return h, a
+
+    def score_tab(self, piste, i):
+        h = a = 0
+        for k in self.tab:
+            p = k["piste"]
+            if k["but_i"] is None or p.ordre > piste.ordre or (p.ordre == piste.ordre and k["but_i"] > i):
+                continue
+            if k["equipe"] == self.home:
+                h += 1
+            else:
+                a += 1
+        return h, a
+
+    def hud(self, piste, i):
+        h, a = self.score(piste, i)
+        sec = piste.seconds(i)
+        if piste.tab:
+            th, ta = self.score_tab(piste, i)
+            periode = "T.A.B. %d - %d" % (th, ta)
+            prog = 1.0
+        else:
+            periode = PERIODES.get(piste.label, "PÉNALTY" if piste.duree == 0 else piste.label.upper())
+            prog = 1.0 if piste.duree == 0 else round(min(1.0, float(piste.clock[i]) / piste.duree), 4)
+        return {"home": h, "away": a, "time": plan.fmt(sec), "period": periode, "progress": prog,
+                "homeColor": self.meta["domicile"]["couleur"], "awayColor": self.meta["exterieur"]["couleur"]}
+
+
+def buts(rc):
+    out = []
+    for e in rc.events:
+        p = e["piste"]
+        mt = analyse.Match(p.m, sorted(p.side)[0])
+        detect = [g for g in analyse.goal_events(mt, analyse.touches(mt)) if abs(g["i"] - e["i"]) <= 5]
+        out.append({"kind": "but", "piste": p, "frame": e["frame"], "start": detect[0]["start"] if detect else None,
+                    "label": e["type"] + " " + e["playerName"], "scorer": e["playerName"], "own": e["type"] == "own_goal",
+                    "assist": e.get("assistName"), "home_scored": e["benef"] == rc.home, "penalty": e["type"] == "penalty"})
+    return out
+
+
+def extras(rc, nombre):
+    cands = []
+    for p in rc.pistes:
+        if p.duree == 0:
+            continue
+        mt = analyse.Match(p.m, sorted(p.side)[0])
+        moments, _, _ = analyse.collect(mt)
+        but_i = [e["i"] for e in rc.events if e["piste"] is p]
+        for mo in moments:
+            if mo["kind"] == "but" or any(abs(mo["focus"] - b) < 8 * FPS_SIM for b in but_i):
+                continue
+            if mo["kind"] == "feinte" and mo["score"] < 70:
+                continue
+            if mo["kind"] == "occasion" and not mo["label"].startswith(("Poteau", "Arrêt")):
+                continue
+            if mo["kind"] == "dribble" and " élimine " not in mo["label"]:
+                continue
+            cands.append(dict(mo, piste=p))
+    cands.sort(key=lambda x: -x["score"])
+    pris, par_type = [], {}
+    for c in cands:
+        if len(pris) >= nombre:
+            break
+        if par_type.get(c["kind"], 0) >= 1:
+            continue
+        if any(c["piste"] is x["piste"] and abs(c["focus"] - x["focus"]) < 10 * FPS_SIM for x in pris):
+            continue
+        pris.append(c)
+        par_type[c["kind"]] = par_type.get(c["kind"], 0) + 1
+    return pris, cands
+
+
+def tirs_au_but(b, rc, noms):
+    for n, k in enumerate(rc.tab):
+        p = k["piste"]
+        mt = analyse.Match(p.m, sorted(p.side)[0])
+        frappes = [t["i"] for t in analyse.touches(mt) if t["kick"]]
+        jeu = np.where(p.state == 1)[0]
+        tir = frappes[0] if frappes else int(jeu[0]) if len(jeu) else 0
+        i0 = max(0, tir - int(0.7 * FPS_SIM))
+        fin = (k["but_i"] + int(0.8 * FPS_SIM)) if k["but_i"] is not None else tir + int(1.8 * FPS_SIM)
+        i1 = min(p.n - 1, fin)
+        verdict = k["but_i"] if k["but_i"] is not None else min(p.n - 1, tir + int(1.1 * FPS_SIM))
+        tireur = next((p.players[pid] for pid, side in p.side.items() if side == 1), "?")
+        tag = noms[0] if k["equipe"] == rc.home else noms[1]
+        marque = k["but_i"] is not None
+
+        def cap(i, kk, verdict=verdict, tireur=tireur, tag=tag, marque=marque, n=n):
+            if i < verdict:
+                return {"pill": "TIR AU BUT %d" % (n + 1), "text": tireur, "sub": tag, "alpha": 1.0, "color": None}
+            return {"pill": "MARQUÉ" if marque else "RATÉ", "text": tireur, "sub": tag, "alpha": 1.0, "color": "#1f9d55" if marque else "#c0392b"}
+        b.tl = p
+        cam = plan.Camera(p)
+        path = cam.path(i0, i1, lambda i: plan.VIEW_CLOSE)
+        n0 = len(b.frames)
+        b.segments.append({"t": round(b.t(), 2), "kind": "tir_au_but", "label": "%s %s" % (tireur, "marque" if marque else "rate")})
+        b.play(i0, i1, lambda i: 1.0, path, cap)
+        for st in b.frames[n0:]:
+            st["rec"] = p.rec
+
+
+def main():
+    officiel = json.load(open(sys.argv[1]))
+    dossier = sys.argv[2]
+    meta = json.load(open(sys.argv[3]))
+    sortie = sys.argv[4]
+    rc = Rencontre(officiel, dossier, meta)
+    noms = [meta["domicile"]["tag"], meta["exterieur"]["tag"]]
+    liste = buts(rc)
+    for k in meta.get("replays", []):
+        liste[k]["replay"] = True
+    pris, cands = extras(rc, meta.get("extras", 2))
+    liste += pris
+    liste.sort(key=lambda mo: (mo["piste"].ordre, mo["frame"]))
+    b = plan.Builder(rc.pistes[0], None)
+    for mo in liste:
+        p = mo["piste"]
+        b.tl = p
+        n0 = len(b.frames)
+        plan.segment(b, p, plan.Camera(p), {k: v for k, v in mo.items() if k != "piste"}, noms)
+        for st in b.frames[n0:]:
+            st["rec"] = p.rec
+    tirs_au_but(b, rc, noms)
+    dern = rc.pistes[-1]
+    li = dern.n - 1
+    h, a = rc.score(dern, li)
+    th, ta = rc.score_tab(dern, li)
+    fin = {"homeName": noms[0], "awayName": noms[1], "home": h, "away": a, "homeColor": meta["domicile"]["couleur"], "awayColor": meta["exterieur"]["couleur"],
+           "homeScorers": [], "awayScorers": [], "alpha": 1, "note": meta["etape"] + (" · T.A.B. %d - %d" % (th, ta) if rc.tab else "")}
+    for e in rc.events:
+        txt = e["playerName"] + (" (csc)" if e["type"] == "own_goal" else " (pén.)" if e["type"] == "penalty" else "") + " %d'" % e["piste"].minute(e["i"])
+        (fin["homeScorers"] if e["benef"] == rc.home else fin["awayScorers"]).append(txt)
+    b.tl = dern
+    path = plan.Camera(dern).path(max(0, li - 60), li, lambda i: plan.VIEW_WIDE)
+    n0 = len(b.frames)
+    b.hold(li, int(3.5 * FPS_OUT), path, None, lambda st, k: st.update({"final": dict(fin, alpha=min(1, k / 8))}))
+    for st in b.frames[n0:]:
+        st["rec"] = dern.rec
+    prev = None
+    since = {"h": 99, "a": 99}
+    for st in b.frames:
+        hh = st["hud"]
+        if prev is not None:
+            since["h"] = 0 if hh["home"] == prev["home"] + 1 else since["h"] + 1
+            since["a"] = 0 if hh["away"] == prev["away"] + 1 else since["a"] + 1
+        hh["popH"] = round(max(0.0, 1 - since["h"] / 24), 3)
+        hh["popA"] = round(max(0.0, 1 - since["a"] / 24), 3)
+        prev = hh
+    out = {"frames": b.frames, "segments": b.segments, "fps": FPS_OUT, "recs": sorted({st["rec"] for st in b.frames}),
+           "meta": {"homeTag": noms[0], "awayTag": noms[1], "stage": meta["etape"]}}
+    json.dump(out, open(sortie, "w"))
+    print("images", len(b.frames), "durée %.1f s" % (len(b.frames) / FPS_OUT))
+    for s in b.segments:
+        print("%6.1fs %-16s %s" % (s["t"], s["kind"], s["label"]))
+    print("non retenus :", [(c["kind"], round(c["score"]), c["label"]) for c in cands if c not in pris][:8])
+
+
+if __name__ == "__main__":
+    main()
