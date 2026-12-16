@@ -52,6 +52,16 @@ body { font-family: "MPH Match", sans-serif; color: #fff; }
 #caption .text { font-size: 54px; text-align: center; line-height: 1.1; }
 #caption .sub { font-size: 26px; font-style: normal; font-weight: 700; color: rgba(255,255,255,.72); letter-spacing: .04em; }
 
+#sous { position: absolute; left: 50%; transform: translateX(-50%); display: none; flex-wrap: wrap; justify-content: center; align-items: baseline; gap: 6px 22px;
+  width: 980px; font-style: italic; font-weight: 800; font-size: 66px; line-height: 1.12; text-transform: uppercase; letter-spacing: .01em;
+  color: #fff; -webkit-text-stroke: 10px #0d1026; paint-order: stroke fill; text-shadow: 0 8px 22px rgba(0,0,0,.55); }
+#sous.show { display: flex; }
+#sous.carte { top: 1612px; }
+#sous.terrain { top: 1392px; }
+#sous span { display: inline-block; opacity: .9; }
+#sous span.dit { opacity: 1; }
+#sous span.actif { color: var(--extra); opacity: 1; }
+
 #final { position: absolute; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 40px;
   background: rgba(21,26,55,.86); font-style: italic; font-weight: 800; }
 #final.show { display: flex; }
@@ -87,6 +97,7 @@ body { font-family: "MPH Match", sans-serif; color: #fff; }
   <div id="flash"></div>
 </div>
 <div id="caption"><span class="pill" id="cap-pill"></span><span class="text" id="cap-text"></span><span class="sub" id="cap-sub"></span></div>
+<div id="sous"></div>
 <div id="final">
   <img src="logo.webp" alt="">
   <span class="stage" id="final-stage"></span>
@@ -182,6 +193,19 @@ window.draw = function (s) {
     $('cap-sub').style.display = c.sub ? '' : 'none';
     $('cap-pill').style.background = c.color || 'var(--orange)';
     $('caption').style.opacity = c.alpha; $('caption').style.translate = '0 ' + ((1 - c.alpha) * 24) + 'px';
+  }
+  const so = s.sous;
+  const el = $('sous');
+  el.className = so ? 'show ' + so.pos : '';
+  if (so) {
+    const cle = so.mots.join('|');
+    if (el.dataset.cle !== cle) { el.dataset.cle = cle; el.replaceChildren(...so.mots.map((m) => { const sp = document.createElement('span'); sp.textContent = m; return sp; })); }
+    [...el.children].forEach((sp, i) => {
+      sp.className = i === so.actif ? 'actif' : (i < so.actif ? 'dit' : '');
+      sp.style.scale = i === so.actif ? String(1 + 0.07 * so.pop) : '1';
+    });
+    el.style.opacity = so.alpha;
+    if (so.pos === 'carte') { $('caption').style.opacity = 0; }
   }
   $('replay-tag').classList.toggle('show', !!s.replay);
   $('replay-tag').textContent = s.replayText || 'REPLAY';

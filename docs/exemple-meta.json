@@ -1,7 +1,53 @@
 {
  "etape": "DEMI-FINALE",
- "domicile": {"id": 92, "nom": "Les Orphelins Sans Club", "tag": "OSC", "couleur": "#00268A"},
- "exterieur": {"id": 91, "nom": "AS Moneycoco", "tag": "ASM", "couleur": "#9E1B11"},
+ "domicile": {
+  "id": 92,
+  "nom": "Les Orphelins Sans Club",
+  "tag": "OSC",
+  "couleur": "#00268A"
+ },
+ "exterieur": {
+  "id": 91,
+  "nom": "AS Moneycoco",
+  "tag": "ASM",
+  "couleur": "#9E1B11"
+ },
  "extras": 2,
- "replays": [7]
+ "replays": [
+  2,
+  7
+ ],
+ "fin": 5.3,
+ "reglages": {
+  "1": {
+   "apres": 2.4
+  },
+  "3": {
+   "apres": 1.8
+  },
+  "4": {
+   "apres": 2.4
+  },
+  "6": {
+   "apres": 4.3
+  },
+  "7": {
+   "apres": 1.8
+  },
+  "10": {
+   "apres": 2.0
+  },
+  "11": {
+   "avant": 4.0
+  },
+  "12": {
+   "apres": 0.6
+  },
+  "14": {
+   "avant": 1.4
+  },
+  "17": {
+   "avant": 2.4
+  }
+ }
 }

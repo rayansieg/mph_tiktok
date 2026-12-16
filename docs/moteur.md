@@ -42,3 +42,12 @@ python3 moteur/mixage.py dossier/plan.json dossier travail/video.mp4 resume.mp4
 - Tags, couleurs et étape viennent d'un fichier `meta.json` écrit à la main.
 - `sync_son.py` et l'intégration du commentaire ne sont pas encore testés sur un match complet.
 - Pas encore de service, d'accroche, de mise en contexte, de sous-titres ni d'écrans de fin.
+
+## Commentaire et sous-titres
+
+1. `python3 moteur/calage.py <dossier du match> <audio du direct> calage.json` : retrouve, rec par rec, où il se place dans le direct en cherchant le son de frappe de Haxball dans l'audio. Un rec marqué `"sur": false` (moins de trois frappes, comme un tir au but) se cale à la main sur les pics de frappe.
+2. Transcription mot à mot de l'audio (Whisper) dans `transcript.json` ; les trous de plus de 25 s sont à retranscrire à part.
+3. `docs/exemple-voix.json` : passages gardés par séquence (`bornes`, en secondes depuis le début de la séquence), séquences muettes (`muet`), passage libre sur l'écran de fin (`libres`), corrections de sous-titres par numéro de mot (`retouches`, une chaîne vide retire le mot).
+4. `docs/exemple-meta.json`, `reglages` : allonge une séquence pour laisser finir une phrase (`apres`, `avant`, en secondes) ; `fin` : durée de l'écran de fin.
+5. `python3 moteur/mixage.py plan.json <dossier> - - voix.json` écrit `voix.json` (mots et instants dans la vidéo) sans mixer ; `python3 moteur/sous_titres.py plan.json voix.json <remplace|ajoute> plan_st.json` ajoute les sous-titres mot à mot au plan (`remplace` : à la place de la carte du moment, `ajoute` : au bas du terrain, carte conservée).
+6. Rendu de `plan_st.json`, puis `mixage.py plan_st.json <dossier> video.mp4 sortie.mp4 voix.json`.
