@@ -18,7 +18,8 @@ python3 moteur/mixage.py travail/plan.json travail/match.json travail/video.mp4 
 | `render.js` | Filme `page/index.html` (vrai rendu Haxball + habillage MPH) image par image et encode en H.264 |
 | `mixage.py` | Pose les sons du jeu (frappe et but, sans foule) et le commentaire calé |
 | `sons/`, `page/img/` | Sons et textures du client Haxball (`res.dat` de haxball.com) |
-| `sync_son.py` | Cherche le décalage entre le son d'un stream et le replay d'après les réactions aux buts |
+| `calage.py` | Cale chaque rec dans l'audio du direct en y cherchant le son de frappe de Haxball |
+| `sous_titres.py` | Ajoute au plan les sous-titres mot à mot du commentaire |
 | `page/` | Page de rendu ; `api.js` et `defaultRenderer.js` viennent de `mph/public/replay-player` |
 
 `docs/exemple-selection.json` montre le format de la sélection de moments.
@@ -40,7 +41,6 @@ python3 moteur/mixage.py dossier/plan.json dossier travail/video.mp4 resume.mp4
 
 - Les pénaltys accordés en cours de match (piste « Penalty ») ne sont pas encore montés ; un match saisi sans replay sur le site ne peut pas être résumé.
 - Tags, couleurs et étape viennent d'un fichier `meta.json` écrit à la main.
-- `sync_son.py` et l'intégration du commentaire ne sont pas encore testés sur un match complet.
 - Pas encore de service, d'accroche, de mise en contexte, de sous-titres ni d'écrans de fin.
 
 ## Commentaire et sous-titres
