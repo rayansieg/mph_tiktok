@@ -104,13 +104,13 @@ const canvas = $('pitch');
 let api, reader, renderer, rafQueue = [];
 const last = {};
 
-function solid(color) { const c = document.createElement('canvas'); c.width = 64; c.height = 64; const x = c.getContext('2d'); x.fillStyle = color; x.fillRect(0, 0, 64, 64); return c; }
+function load(name) { return new Promise((ok, ko) => { const i = new Image(); i.onload = () => ok(i); i.onerror = ko; i.src = 'img/' + name + '.png'; }); }
 
 window.setup = async function (b64, meta) {
   await document.fonts.ready;
   api = window.abcHaxballAPI(window);
   const bin = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
-  const images = { grass: solid('#718c5a'), concrete: solid('#6b6b6b'), concrete2: solid('#5e5e5e'), typing: solid('rgba(0,0,0,0)') };
+  const images = { grass: await load('grass'), concrete: await load('concrete'), concrete2: await load('concrete2'), typing: await load('typing') };
   renderer = new window.HaxDefaultRenderer(api, { canvas, images, paintGame: true });
   reader = api.Replay.read(bin, { render() {} }, { requestAnimationFrame: (cb) => { rafQueue.push(cb); return rafQueue.length; }, cancelAnimationFrame: () => {} });
   reader.setSpeed(0);
