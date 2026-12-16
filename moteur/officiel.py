@@ -185,19 +185,15 @@ def extras(rc, nombre):
     return pris, cands
 
 
-def tirs_au_but(b, rc, noms, reglages, base):
+def tirs_au_but(b, rc, noms):
     for n, k in enumerate(rc.tab):
         p = k["piste"]
         mt = analyse.Match(p.m, sorted(p.side)[0])
         frappes = [t["i"] for t in analyse.touches(mt) if t["kick"]]
         jeu = np.where(p.state == 1)[0]
         tir = frappes[0] if frappes else int(jeu[0]) if len(jeu) else 0
-        reg = reglages.get(str(base + n), {})
         i0 = max(0, tir - int(0.7 * FPS_SIM))
-        if "avant" in reg:
-            i0 = max(0, i0 - int(reg["avant"] * FPS_SIM))
         fin = (k["but_i"] + int(0.8 * FPS_SIM)) if k["but_i"] is not None else tir + int(1.8 * FPS_SIM)
-        fin += int(reg.get("apres", 0) * FPS_SIM)
         i1 = min(p.n - 1, fin)
         verdict = k["but_i"] if k["but_i"] is not None else min(p.n - 1, tir + int(1.1 * FPS_SIM))
         tireur = next((p.players[pid] for pid, side in p.side.items() if side == 1), "?")
@@ -231,17 +227,15 @@ def main():
     pris, cands = extras(rc, meta.get("extras", 2))
     liste += pris
     liste.sort(key=lambda mo: (mo["piste"].ordre, mo["frame"]))
-    reglages = meta.get("reglages", {})
     b = plan.Builder(rc.pistes[0], None)
-    for k, mo in enumerate(liste):
-        mo.update(reglages.get(str(k), {}))
+    for mo in liste:
         p = mo["piste"]
         b.tl = p
         n0 = len(b.frames)
         plan.segment(b, p, plan.Camera(p), {k: v for k, v in mo.items() if k != "piste"}, noms)
         for st in b.frames[n0:]:
             st["rec"] = p.rec
-    tirs_au_but(b, rc, noms, reglages, len(liste))
+    tirs_au_but(b, rc, noms)
     dern = rc.pistes[-1]
     li = dern.n - 1
     h, a = rc.score(dern, li)
@@ -254,7 +248,7 @@ def main():
     b.tl = dern
     path = plan.Camera(dern).path(max(0, li - 60), li, lambda i: plan.VIEW_WIDE)
     n0 = len(b.frames)
-    b.hold(li, int(meta.get("fin", 3.5) * FPS_OUT), path, None, lambda st, k: st.update({"final": dict(fin, alpha=min(1, k / 8))}))
+    b.hold(li, int(3.5 * FPS_OUT), path, None, lambda st, k: st.update({"final": dict(fin, alpha=min(1, k / 8))}))
     for st in b.frames[n0:]:
         st["rec"] = dern.rec
     prev = None

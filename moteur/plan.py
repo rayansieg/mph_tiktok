@@ -181,7 +181,7 @@ def segment(b, tl, cam, mo, names):
         st = mo.get("start")
         if st is not None:
             i0 = max(i0, st)
-        i1 = min(tl.n - 1, focus + int(mo.get("apres", 1.1) * FPS_SIM))
+        i1 = min(tl.n - 1, focus + int(1.1 * FPS_SIM))
         shot = focus - int(1.0 * FPS_SIM)
         path = cam.path(i0, i1, lambda i: VIEW_CLOSE if i >= shot else VIEW_BASE)
         who = mo["scorer"] or "?"
@@ -206,7 +206,6 @@ def segment(b, tl, cam, mo, names):
         pre = {"occasion": 2.4, "dribble": 1.0, "feinte": 2.0, "fallait_frapper": 2.2}[kind]
         post = {"occasion": 1.2, "dribble": 0.6, "feinte": 1.3, "fallait_frapper": 1.0}[kind]
         i0 = max(0, focus - int(pre * FPS_SIM))
-        post = mo.get("apres", post)
         end = mo["end"] if kind == "dribble" else focus + int(post * FPS_SIM)
         i1 = min(tl.n - 1, end)
         slow0, slow1 = focus - int(0.3 * FPS_SIM), focus + int(0.9 * FPS_SIM)
