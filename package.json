@@ -1,0 +1,10 @@
+{
+  "name": "mph_tiktok",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Résumés verticaux automatiques des matchs officiels de Mon Petit Haxball",
+  "dependencies": {
+    "node-haxball": "*",
+    "playwright": "*"
+  }
+}

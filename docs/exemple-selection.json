@@ -1,0 +1,52 @@
+{
+ "names": [
+  "Pot de Vin",
+  "Rhoades"
+ ],
+ "tags": [
+  "PDV",
+  "RHO"
+ ],
+ "stage": "PHASE DE GROUPES",
+ "moments": [
+  {
+   "frame": 10647
+  },
+  {
+   "frame": 15846
+  },
+  {
+   "frame": 20801
+  },
+  {
+   "frame": 26693
+  },
+  {
+   "frame": 29705
+  },
+  {
+   "frame": 30635
+  },
+  {
+   "frame": 31591
+  },
+  {
+   "frame": 34855
+  },
+  {
+   "frame": 35426,
+   "replay": true
+  },
+  {
+   "frame": 50883,
+   "replay": true
+  },
+  {
+   "frame": 71764
+  },
+  {
+   "frame": 76939,
+   "replay": true
+  }
+ ]
+}

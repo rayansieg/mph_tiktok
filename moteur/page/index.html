@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<style>
+@font-face { font-family: "MPH Match"; font-style: normal; font-weight: 700; src: url("fonts/PlusJakartaSans-latin-700.woff2") format("woff2"); }
+@font-face { font-family: "MPH Match"; font-style: italic; font-weight: 800; src: url("fonts/PlusJakartaSans-latin-italic-800.woff2") format("woff2"); }
+:root { --navy: #151a37; --navy-2: #1f2550; --orange: #ff5d2d; --red: #e56e56; --blue: #5689e5; --extra: #ffd166; }
+html, body { margin: 0; width: 1080px; height: 1920px; overflow: hidden; background: var(--navy); }
+body { font-family: "MPH Match", sans-serif; color: #fff; }
+#bg { position: absolute; inset: 0;
+  background: radial-gradient(70% 40% at 50% 0%, rgba(255,93,45,.16), transparent 70%),
+              repeating-linear-gradient(120deg, rgba(255,255,255,.025) 0 26px, transparent 26px 52px),
+              linear-gradient(160deg, var(--navy) 0 60%, var(--navy-2) 60% 100%); }
+#stage-label { position: absolute; top: 96px; left: 0; right: 0; display: flex; justify-content: center; align-items: center; gap: 18px;
+  font-style: italic; font-weight: 800; font-size: 30px; letter-spacing: .14em; color: rgba(255,255,255,.85); }
+#stage-label img { height: 46px; }
+#stage-label .pill { padding: 6px 22px; border-radius: 999px; background: var(--orange); color: #fff; font-size: 26px; letter-spacing: .14em; }
+
+#hud { position: absolute; top: 176px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 22px; padding: 14px;
+  background: var(--navy); border-radius: 20px; box-shadow: 0 14px 50px rgba(0,0,0,.5), inset 0 0 0 2px rgba(255,255,255,.07);
+  font-weight: 800; font-style: italic; }
+#hud .team { display: flex; align-items: center; gap: 16px; }
+#hud .team.home { padding-left: 14px; } #hud .team.away { padding-right: 14px; }
+#hud .tag { font-size: 40px; letter-spacing: .02em; }
+#hud .board { display: flex; align-items: stretch; height: 92px; border-radius: 14px; overflow: hidden; }
+#hud .score { min-width: 112px; padding: 0 16px; display: flex; align-items: center; justify-content: center; font-size: 64px;
+  font-variant-numeric: tabular-nums; text-shadow: 0 4px 0 rgba(0,0,0,.18); }
+#hud .score.pop { animation: pop .8s ease-out; }
+#hud .clock { position: relative; min-width: 210px; padding: 0 20px 6px; background: var(--navy-2); display: flex; flex-direction: column; align-items: center; justify-content: center; }
+#hud .time { font-size: 48px; line-height: 1; font-variant-numeric: tabular-nums; }
+#hud .period { margin-top: 6px; font-size: 21px; line-height: 1; letter-spacing: .12em; font-style: normal; font-weight: 700; color: var(--orange); }
+#hud .bar { position: absolute; left: 0; right: 0; bottom: 0; height: 6px; background: rgba(255,255,255,.12); }
+#hud .fill { width: 100%; height: 100%; background: var(--orange); transform-origin: left center; transform: scaleX(0); }
+@keyframes pop { 0% { filter: brightness(1.9); box-shadow: inset 0 0 0 7px #fff; } 100% { filter: brightness(1); box-shadow: inset 0 0 0 0 #fff; } }
+
+#pitch-wrap { position: absolute; top: 360px; left: 0; width: 1080px; height: 1180px; overflow: hidden;
+  box-shadow: 0 0 0 4px rgba(255,255,255,.06), 0 20px 60px rgba(0,0,0,.5); }
+#pitch { display: block; width: 1080px; height: 1180px; }
+#fx { position: absolute; inset: 0; width: 1080px; height: 1180px; pointer-events: none; }
+#replay-tag { position: absolute; top: 28px; left: 28px; padding: 8px 26px; border-radius: 999px; background: var(--orange); font-style: italic; font-weight: 800;
+  font-size: 30px; letter-spacing: .14em; display: none; box-shadow: 0 8px 24px rgba(0,0,0,.4); }
+#replay-tag.show { display: block; }
+#vignette { position: absolute; inset: 0; pointer-events: none; box-shadow: inset 0 0 160px rgba(0,0,0,.45); }
+#flash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; }
+
+#caption { position: absolute; top: 1580px; left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 14px;
+  padding: 26px 50px; border-radius: 26px; background: var(--navy); box-shadow: 0 14px 50px rgba(0,0,0,.5), inset 0 0 0 2px rgba(255,255,255,.07);
+  font-style: italic; font-weight: 800; opacity: 0; translate: 0 24px; transition: none; max-width: 960px; box-sizing: border-box; }
+#caption.show { opacity: 1; translate: 0 0; }
+#caption .pill { padding: 6px 28px; border-radius: 999px; background: var(--orange); font-size: 30px; letter-spacing: .12em; }
+#caption .text { font-size: 54px; text-align: center; line-height: 1.1; }
+#caption .sub { font-size: 26px; font-style: normal; font-weight: 700; color: rgba(255,255,255,.72); letter-spacing: .04em; }
+
+#final { position: absolute; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 40px;
+  background: rgba(21,26,55,.86); font-style: italic; font-weight: 800; }
+#final.show { display: flex; }
+#final .pill { padding: 10px 36px; border-radius: 999px; background: var(--orange); font-size: 36px; letter-spacing: .12em; }
+#final .teams { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 40px; width: 980px; }
+#final .side { font-size: 64px; } #final .side.l { justify-self: end; } #final .side.r { justify-self: start; }
+#final .big { display: flex; height: 170px; border-radius: 26px; overflow: hidden; gap: 6px; background: var(--navy); }
+#final .big div { min-width: 170px; display: flex; align-items: center; justify-content: center; font-size: 120px; }
+#final .scorers { display: grid; grid-template-columns: 1fr 1fr; gap: 60px; width: 900px; padding-top: 30px; border-top: 2px solid rgba(255,255,255,.12); }
+#final .list { display: flex; flex-direction: column; gap: 10px; font-size: 32px; font-weight: 700; color: rgba(255,255,255,.85); }
+#final .list.r { align-items: flex-end; }
+#final .stage { font-size: 30px; letter-spacing: .14em; color: rgba(255,255,255,.75); }
+#final img { height: 110px; }
+</style>
+</head>
+<body>
+<div id="bg"></div>
+<div id="stage-label"><img src="logo.webp" alt=""><span class="pill" id="stage-name"></span></div>
+<div id="hud">
+  <div class="team home"><span class="tag" id="home-tag"></span></div>
+  <div class="board">
+    <div class="score" id="score-home">0</div>
+    <div class="clock"><div class="time" id="time">00:00</div><div class="period" id="period">1RE MT</div><div class="bar"><div class="fill" id="fill"></div></div></div>
+    <div class="score" id="score-away">0</div>
+  </div>
+  <div class="team away"><span class="tag" id="away-tag"></span></div>
+</div>
+<div id="pitch-wrap">
+  <canvas id="pitch"></canvas>
+  <svg id="fx" viewBox="0 0 1080 1180"></svg>
+  <div id="vignette"></div>
+  <div id="replay-tag">REPLAY</div>
+  <div id="flash"></div>
+</div>
+<div id="caption"><span class="pill" id="cap-pill"></span><span class="text" id="cap-text"></span><span class="sub" id="cap-sub"></span></div>
+<div id="final">
+  <img src="logo.webp" alt="">
+  <span class="stage" id="final-stage"></span>
+  <span class="pill">FIN DU MATCH</span>
+  <div class="teams"><span class="side l" id="final-home"></span><div class="big"><div id="final-sh"></div><div id="final-sa"></div></div><span class="side r" id="final-away"></span></div>
+  <div class="scorers"><div class="list" id="final-lh"></div><div class="list r" id="final-la"></div></div>
+</div>
+<script src="json5.min.js"></script>
+<script src="pako.min.js"></script>
+<script src="api.js"></script>
+<script src="defaultRenderer.js"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+const canvas = $('pitch');
+let api, reader, renderer, rafQueue = [];
+const last = {};
+
+function solid(color) { const c = document.createElement('canvas'); c.width = 64; c.height = 64; const x = c.getContext('2d'); x.fillStyle = color; x.fillRect(0, 0, 64, 64); return c; }
+
+window.setup = async function (b64, meta) {
+  await document.fonts.ready;
+  api = window.abcHaxballAPI(window);
+  const bin = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+  const images = { grass: solid('#718c5a'), concrete: solid('#6b6b6b'), concrete2: solid('#5e5e5e'), typing: solid('rgba(0,0,0,0)') };
+  renderer = new window.HaxDefaultRenderer(api, { canvas, images, paintGame: true });
+  reader = api.Replay.read(bin, { render() {} }, { requestAnimationFrame: (cb) => { rafQueue.push(cb); return rafQueue.length; }, cancelAnimationFrame: () => {} });
+  reader.setSpeed(0);
+  renderer.room = reader;
+  renderer.followMode = false;
+  renderer.restrictCameraOrigin = true;
+  renderer.showChatIndicators = false;
+  renderer.initialize();
+  $('home-tag').textContent = meta.homeTag;
+  $('away-tag').textContent = meta.awayTag;
+  $('stage-name').textContent = meta.stage;
+  $('final-stage').textContent = meta.stage;
+  return reader.maxFrameNo;
+};
+
+function pump() { const q = rafQueue; rafQueue = []; const t = performance.now(); q.forEach((cb) => cb(t)); }
+
+function seek(f) {
+  if (reader.getCurrentFrameNo() === f) return;
+  reader.setCurrentFrameNo(f);
+  for (let i = 0; i < 400 && reader.getCurrentFrameNo() !== f; i++) pump();
+}
+
+function setScore(el, key, value, color, pop) {
+  if (last[key] !== value) { el.textContent = String(value); last[key] = value; }
+  el.style.background = color;
+  const p = Math.max(0, Math.min(1, pop || 0));
+  el.style.filter = 'brightness(' + (1 + 0.9 * p) + ')';
+  el.style.boxShadow = 'inset 0 0 0 ' + (7 * p) + 'px #fff';
+}
+
+function svgArrow(a, b, label) {
+  const dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy), ux = dx / L, uy = dy / L;
+  const hx = b[0] - ux * 46, hy = b[1] - uy * 46, px = -uy * 26, py = ux * 26;
+  return '<defs><filter id="gl"><feGaussianBlur stdDeviation="6"/></filter></defs>' +
+    '<line x1="' + a[0] + '" y1="' + a[1] + '" x2="' + hx + '" y2="' + hy + '" stroke="#ffd166" stroke-width="16" stroke-dasharray="34 18" stroke-linecap="round" filter="url(#gl)" opacity=".7"/>' +
+    '<line x1="' + a[0] + '" y1="' + a[1] + '" x2="' + hx + '" y2="' + hy + '" stroke="#ffd166" stroke-width="10" stroke-dasharray="34 18" stroke-linecap="round"/>' +
+    '<polygon points="' + b[0] + ',' + b[1] + ' ' + (hx + px) + ',' + (hy + py) + ' ' + (hx - px) + ',' + (hy - py) + '" fill="#ffd166"/>';
+}
+
+window.draw = function (s) {
+  seek(s.f);
+  renderer.extrapolation = s.ext || 0;
+  const z = s.zoom;
+  renderer.zoomCoeff = z;
+  renderer.setOrigin({ x: s.cx, y: s.cy });
+  renderer.render();
+  const o = renderer.getOrigin(); s.cx = o.x; s.cy = o.y;
+  const h = s.hud;
+  setScore($('score-home'), 'h', h.home, h.homeColor, h.popH);
+  setScore($('score-away'), 'a', h.away, h.awayColor, h.popA);
+  $('time').textContent = h.time;
+  $('period').textContent = h.period;
+  $('fill').style.transform = 'scaleX(' + h.progress + ')';
+  const c = s.caption;
+  $('caption').classList.toggle('show', !!c);
+  if (!c) { $('caption').style.opacity = 0; }
+  if (c) {
+    $('cap-pill').textContent = c.pill; $('cap-text').textContent = c.text; $('cap-sub').textContent = c.sub || '';
+    $('cap-sub').style.display = c.sub ? '' : 'none';
+    $('cap-pill').style.background = c.color || 'var(--orange)';
+    $('caption').style.opacity = c.alpha; $('caption').style.translate = '0 ' + ((1 - c.alpha) * 24) + 'px';
+  }
+  $('replay-tag').classList.toggle('show', !!s.replay);
+  $('replay-tag').textContent = s.replayText || 'REPLAY';
+  $('flash').style.opacity = s.flash || 0;
+  let fx = '';
+  const toPx = (p) => [(p[0] - s.cx) * z + 540, (p[1] - s.cy) * z + 590];
+  if (s.arrow) fx += svgArrow(toPx(s.arrow[0]), toPx(s.arrow[1]));
+  if (s.ring) { const p = toPx(s.ring); fx += '<circle cx="' + p[0] + '" cy="' + p[1] + '" r="' + (s.ringR * z) + '" fill="none" stroke="#ffd166" stroke-width="7" opacity=".95"/>'; }
+  $('fx').innerHTML = fx;
+  const fin = s.final;
+  $('final').classList.toggle('show', !!fin);
+  if (fin) {
+    $('final-home').textContent = fin.homeName; $('final-away').textContent = fin.awayName;
+    $('final-sh').textContent = fin.home; $('final-sa').textContent = fin.away;
+    $('final-sh').style.background = fin.homeColor; $('final-sa').style.background = fin.awayColor;
+    $('final-lh').innerHTML = fin.homeScorers.map((x) => '<span>' + x + '</span>').join('');
+    $('final-la').innerHTML = fin.awayScorers.map((x) => '<span>' + x + '</span>').join('');
+    $('final').style.opacity = fin.alpha;
+  }
+  return reader.getCurrentFrameNo();
+};
+</script>
+</body>
+</html>
