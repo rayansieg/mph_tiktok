@@ -16,7 +16,7 @@ python3 moteur/mixage.py travail/plan.json travail/match.json travail/video.mp4 
 | `analyse.py` | Détecte buts, occasions, poteaux, arrêts, dribbles, feintes, « il fallait frapper » et les note |
 | `plan.py` | Transforme la sélection en plan image par image : caméra, bandeau de score, cartes, ralentis, carte de fin |
 | `render.js` | Filme `page/index.html` (vrai rendu Haxball + habillage MPH) image par image et encode en H.264 |
-| `mixage.py` | Pose les sons du jeu (frappe, but, foule dont le volume suit la balle) et le commentaire calé |
+| `mixage.py` | Pose les sons du jeu (frappe et but, sans foule) et le commentaire calé |
 | `sons/`, `page/img/` | Sons et textures du client Haxball (`res.dat` de haxball.com) |
 | `sync_son.py` | Cherche le décalage entre le son d'un stream et le replay d'après les réactions aux buts |
 | `page/` | Page de rendu ; `api.js` et `defaultRenderer.js` viennent de `mph/public/replay-player` |

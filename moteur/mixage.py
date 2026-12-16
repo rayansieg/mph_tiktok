@@ -70,11 +70,8 @@ def main():
     home_pid = next(int(k) for k, v in m["players"].items() if v["name"] == home)
     mt = analyse.Match(m, home_pid)
     kicks = {int(mt.frame[t["i"]]): t["dv"] for t in analyse.touches(mt) if t["kick"]}
-    ball_x = {int(f): float(x) for f, x in zip(mt.frame, mt.bpos[:, 0])}
-    kick, goal, crowd = decode(os.path.join(SONS, "kick.wav")), decode(os.path.join(SONS, "goal.wav")), decode(os.path.join(SONS, "crowd.ogg"))
+    kick, goal = decode(os.path.join(SONS, "kick.wav")), decode(os.path.join(SONS, "goal.wav"))
     fx = np.zeros(int(dur * SR) + SR, np.float32)
-    level = np.zeros(n)
-    boost = np.zeros(n)
     prev_f, prev_score, last_kick = None, None, -1.0
     for i, st in enumerate(frames):
         t = i / fps
@@ -82,24 +79,16 @@ def main():
         h = st["hud"]
         score = (h["home"], h["away"])
         if st.get("final"):
-            level[i] = 0.35
             prev_f = None
             continue
-        level[i] = 0.3 + 0.7 * min(1.0, abs(ball_x.get(f, 0.0)) / analyse.GOAL_X) ** 2
         if prev_f is not None and 0 < f - prev_f <= 3:
             for kf in range(prev_f + 1, f + 1):
                 if kf in kicks and t - last_kick > 0.1:
-                    add(fx, kick, t, 0.5 if not st.get("replay") else 0.35)
+                    add(fx, kick, t, 0.8 if not st.get("replay") else 0.5)
                     last_kick = t
         if prev_score is not None and score != prev_score and not st.get("replay"):
-            add(fx, goal, t, 0.7)
-            j = min(n, i + int(3.5 * fps))
-            boost[i:j] = np.maximum(boost[i:j], np.linspace(1.0, 0.0, j - i))
+            add(fx, goal, t, 1.0)
         prev_f, prev_score = f, score
-    env = np.clip(smooth(level, 0.6, fps) * 0.55 + smooth(boost, 0.25, fps) * 0.9, 0, 1.6)
-    loop = np.tile(crowd, int(len(fx) / len(crowd)) + 2)[:len(fx)]
-    gain = np.interp(np.arange(len(fx)) / SR, np.arange(n) / fps, env)
-    bed = loop * gain * 1.5
     voice = np.zeros_like(fx)
     cuts = []
     if cfg:
@@ -117,9 +106,8 @@ def main():
             json.dump(cuts, open(cfg["sortie_voix"], "w"), ensure_ascii=False, indent=1)
         duck = smooth((np.abs(voice) > 0.02).astype(np.float32)[::480], 0.3, 100)
         duck = np.interp(np.arange(len(fx)), np.arange(len(duck)) * 480, duck)
-        bed *= 1 - 0.65 * duck
         fx *= 1 - 0.35 * duck
-    mix = (bed + fx + voice)[:int(dur * SR)]
+    mix = (fx + voice)[:int(dur * SR)]
     tmp = out + ".wav.tmp"
     mix.astype(np.float32).tofile(tmp)
     src = ["-f", "f32le", "-ar", str(SR), "-ac", "1", "-i", tmp]
