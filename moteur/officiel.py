@@ -185,6 +185,46 @@ def extras(rc, nombre, limites):
     return pris, cands
 
 
+def choix_accroche(liste):
+    h = a = 0
+    meilleur, choix = -1.0, None
+    for mo in liste:
+        if mo["kind"] != "but":
+            continue
+        egal_avant = h == a
+        if mo["home_scored"]:
+            h += 1
+        else:
+            a += 1
+        decisif = h == a or (egal_avant and abs(h - a) == 1)
+        p = mo["piste"]
+        note = p.ordre * 100 + p.minute(p.idx(mo["frame"])) + (1000 if decisif else 0)
+        if note > meilleur:
+            meilleur, choix = note, mo
+    return choix
+
+
+def accroche(b, mo, noms):
+    p = mo["piste"]
+    focus = p.idx(mo["frame"])
+    b.tl = p
+    i0 = max(0, focus - int(3.4 * FPS_SIM))
+    i1 = max(i0 + 1, focus - int(0.3 * FPS_SIM))
+    cam = plan.Camera(p)
+    path = cam.path(i0, i1, lambda i: plan.VIEW_CLOSE if i >= i1 - 70 else plan.VIEW_BASE)
+    cap = {"pill": "LE MOMENT DU MATCH", "text": "%s  ? - ?  %s" % (noms[0], noms[1]), "sub": "%de" % p.minute(focus), "alpha": 1.0, "color": None}
+
+    def masque(st, *_):
+        st["hud"] = dict(st["hud"], home="?", away="?")
+    n0 = len(b.frames)
+    b.segments.append({"t": round(b.t(), 2), "kind": "accroche", "label": mo["label"]})
+    b.play(i0, i1, lambda i: 1.0, path, None, masque, flash_in=False)
+    b.hold(i1, int(1.0 * FPS_OUT), path, cap, masque)
+    for st in b.frames[n0:]:
+        st["rec"] = p.rec
+    return (i1 - i0) / FPS_SIM
+
+
 def tirs_au_but(b, rc, noms, reglages, base):
     for n, k in enumerate(rc.tab):
         p = k["piste"]
@@ -243,6 +283,10 @@ def main():
     liste.sort(key=lambda mo: (mo["piste"].ordre, mo["frame"]))
     reglages = meta.get("reglages", {})
     b = plan.Builder(rc.pistes[0], None)
+    if meta.get("accroche"):
+        mo = choix_accroche(liste)
+        if mo:
+            accroche(b, mo, noms)
     for k, mo in enumerate(liste):
         mo.update(meta.get("marges", {}).get(mo["kind"], {}))
         mo.update(reglages.get(str(k), {}))
@@ -272,6 +316,9 @@ def main():
     since = {"h": 99, "a": 99}
     for st in b.frames:
         hh = st["hud"]
+        if hh["home"] == "?":
+            hh["popH"] = hh["popA"] = 0.0
+            continue
         if prev is not None:
             since["h"] = 0 if hh["home"] == prev["home"] + 1 else since["h"] + 1
             since["a"] = 0 if hh["away"] == prev["away"] + 1 else since["a"] + 1

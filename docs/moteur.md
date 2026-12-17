@@ -62,3 +62,7 @@ python3 moteur/mixage.py dossier/plan.json dossier travail/video.mp4 resume.mp4
 - `python3 moteur/langue.py plan.json en plan_en.json` traduit tous les textes à l'écran (titres des cartes, périodes, étape, écran de fin) ; les règles sont dans `langue.py`, une liste par langue.
 - Sous-titres traduits : `docs/exemple-sous-titres-en.json` liste les phrases (`de`, `a` en secondes de la vidéo, `texte`) ; `python3 moteur/sous_titres.py plan_en.json sous_titres_en.json phrases plan_en_st.json` les pose au bas du terrain, découpées en morceaux de 26 caractères au plus.
 - Son du direct en continu : `"continu": true` dans la configuration de la voix, `"gain_sons": 0` pour ne pas doubler les sons du jeu déjà présents dans le direct.
+
+## Accroche
+
+`"accroche": true` dans la configuration du match ouvre la vidéo sur une action coupée juste avant son dénouement, score masqué (« ? - ? »). Le moteur prend le but décisif le plus tardif (égalisation ou prise d'avantage), montre 3 s d'approche, fige l'image 0,3 s avant le but, puis enchaîne sur le résumé.
