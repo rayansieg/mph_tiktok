@@ -35,7 +35,7 @@ def smooth(x, seconds, rate):
     return np.convolve(np.pad(x, (k, k), mode="edge"), np.ones(k) / k, "same")[k:-k]
 
 
-def voice_cuts(plan, offsets, words, mute, lead=0.0, bornes=None, libres=None):
+def voice_cuts(plan, offsets, words, mute, lead=0.0, bornes=None, libres=None, continu=False):
     fps = plan["fps"]
     frames = plan["frames"]
     segs = plan["segments"]
@@ -62,6 +62,9 @@ def voice_cuts(plan, offsets, words, mute, lead=0.0, bornes=None, libres=None):
         if offset is None:
             continue
         src0 = st["f"] / 60.0 + offset - lead
+        if continu and str(k) not in (bornes or {}):
+            out.append({"out": t0, "src": src0, "len": t1 - t0, "seg": k, "mots": []})
+            continue
         for de, a in (bornes or {}).get(str(k), [[0.0, t1 - t0]]):
             passage(k, t0 + de, src0 + de, src0 + a)
     for lib in libres or []:
@@ -106,7 +109,7 @@ def main():
         tr = json.load(open(cfg["transcript"]))
         words = [dict(w, s=w["s"] + cfg.get("transcript_base", 0), e=w["e"] + cfg.get("transcript_base", 0)) for sg in tr["segments"] for w in sg.get("words", [])]
         offsets = {k: v["offset"] for k, v in json.load(open(cfg["calage"])).items()} if cfg.get("calage") else {"0": cfg["offset"]}
-        cuts = voice_cuts(plan, offsets, words, set(cfg.get("muet", [])), cfg.get("avance", 0.0), cfg.get("bornes"), cfg.get("libres"))
+        cuts = voice_cuts(plan, offsets, words, set(cfg.get("muet", [])), cfg.get("avance", 0.0), cfg.get("bornes"), cfg.get("libres"), cfg.get("continu", False))
         for c in cuts:
             clip = decode(cfg["audio"], c["src"], c["len"])
             k = min(len(clip) // 2, int(0.08 * SR))
@@ -129,6 +132,7 @@ def main():
         duck = smooth((np.abs(voice) > 0.02).astype(np.float32)[::480], 0.3, 100)
         duck = np.interp(np.arange(len(fx)), np.arange(len(duck)) * 480, duck)
         fx *= 1 - 0.35 * duck
+        fx *= cfg.get("gain_sons", 1.0)
     mix = (fx + voice)[:int(dur * SR)]
     tmp = out + ".wav.tmp"
     mix.astype(np.float32).tofile(tmp)
