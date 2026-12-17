@@ -18,7 +18,8 @@ python3 moteur/mixage.py travail/plan.json travail/match.json travail/video.mp4 
 | `render.js` | Filme `page/index.html` (vrai rendu Haxball + habillage MPH) image par image et encode en H.264 |
 | `mixage.py` | Pose les sons du jeu (frappe et but, sans foule) et le commentaire calé |
 | `sons/`, `page/img/` | Sons et textures du client Haxball (`res.dat` de haxball.com) |
-| `sync_son.py` | Cherche le décalage entre le son d'un stream et le replay d'après les réactions aux buts |
+| `calage.py` | Cale chaque rec dans l'audio du direct en y cherchant le son de frappe de Haxball |
+| `sous_titres.py` | Ajoute au plan les sous-titres mot à mot du commentaire |
 | `page/` | Page de rendu ; `api.js` et `defaultRenderer.js` viennent de `mph/public/replay-player` |
 
 `docs/exemple-selection.json` montre le format de la sélection de moments.
@@ -40,5 +41,18 @@ python3 moteur/mixage.py dossier/plan.json dossier travail/video.mp4 resume.mp4
 
 - Les pénaltys accordés en cours de match (piste « Penalty ») ne sont pas encore montés ; un match saisi sans replay sur le site ne peut pas être résumé.
 - Tags, couleurs et étape viennent d'un fichier `meta.json` écrit à la main.
-- `sync_son.py` et l'intégration du commentaire ne sont pas encore testés sur un match complet.
 - Pas encore de service, d'accroche, de mise en contexte, de sous-titres ni d'écrans de fin.
+
+## Commentaire et sous-titres
+
+1. `python3 moteur/calage.py <dossier du match> <audio du direct> calage.json` : retrouve, rec par rec, où il se place dans le direct en cherchant le son de frappe de Haxball dans l'audio. Un rec marqué `"sur": false` (moins de trois frappes, comme un tir au but) se cale à la main sur les pics de frappe.
+2. Transcription mot à mot de l'audio (Whisper) dans `transcript.json` ; les trous de plus de 25 s sont à retranscrire à part.
+3. `docs/exemple-voix.json` : passages gardés par séquence (`bornes`, en secondes depuis le début de la séquence), séquences muettes (`muet`), passage libre sur l'écran de fin (`libres`), corrections de sous-titres par numéro de mot (`retouches`, une chaîne vide retire le mot).
+4. `docs/exemple-meta.json`, `reglages` : allonge une séquence pour laisser finir une phrase (`apres`, `avant`, en secondes) ; `fin` : durée de l'écran de fin.
+5. `python3 moteur/mixage.py plan.json <dossier> - - voix.json` écrit `voix.json` (mots et instants dans la vidéo) sans mixer ; `python3 moteur/sous_titres.py plan.json voix.json <remplace|ajoute> plan_st.json` ajoute les sous-titres mot à mot au plan (`remplace` : à la place de la carte du moment, `ajoute` : au bas du terrain, carte conservée).
+6. Rendu de `plan_st.json`, puis `mixage.py plan_st.json <dossier> video.mp4 sortie.mp4 voix.json`.
+
+## Arrêts et longueur des séquences
+
+- `analyse.arrets` repère les arrêts sur la trajectoire de la balle : balle qui file vers le but (dans le cadre, à moins de 50 images de la ligne) et touchée par un défenseur. Le score monte avec la vitesse et la proximité du but.
+- `docs/exemple-meta.json` : `limites` fixe le nombre de moments hors buts par type (`occasion`, `dribble`, `feinte`, `fallait_frapper`), `marges` la durée montrée avant et après l'action par type (`avant`, `apres`, en secondes), `reglages` la même chose pour une séquence précise.

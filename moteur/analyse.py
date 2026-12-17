@@ -217,6 +217,30 @@ def shots(mt, tch, goals):
     return out
 
 
+def arrets(mt, tch, goals):
+    out = []
+    for n, t in enumerate(tch):
+        i = t["i"]
+        if n == 0 or i < 2 or mt.state[i] != 1:
+            continue
+        prev = tch[n - 1]
+        if prev["team"] == t["team"]:
+            continue
+        gx = -GOAL_X * mt.attack_dir(t["team"])
+        vel = mt.bvel[i - 1]
+        speed = float(np.linalg.norm(vel))
+        y, steps = project_to_goal(mt.bpos[i - 1], vel, gx)
+        if y is None or speed < 4.5 or abs(y) > GOAL_HALF - 2 or steps > 50:
+            continue
+        if any(0 <= g["i"] - i < 150 for g in goals):
+            continue
+        if out and i - out[-1]["i"] < 90:
+            continue
+        out.append({"i": i, "pid": t["pid"], "team": t["team"], "shooter": prev["pid"], "speed": speed, "steps": float(steps),
+                    "score": 50 + speed * 4 + (50 - steps) * 0.6})
+    return out
+
+
 def score_shot(s):
     base = {"poteau": 70, "arret": 55, "cadre": 40, "contre": 30, "rate": 20}[s["outcome"]]
     base += min(25, max(0, (s["speed"] - 6) * 4))
@@ -462,6 +486,12 @@ def collect(mt):
             lab += " / arrêt de " + mt.name(s["stopper"])
         moments.append({"kind": "occasion", "score": sc, "start": max(0, s["i"] - 150), "focus": s["i"], "end": min(mt.n - 1, (s["stop_i"] or s["i"]) + 70),
                         "label": lab, "why": "%s, frappe %.1f à %d px du but, arrive à y=%d" % (s["outcome"], s["speed"], s["dist"], s["y"]), "team": s["team"]})
+    sauves = arrets(mt, tch, gl)
+    moments = [m for m in moments if not (m["kind"] == "occasion" and m["label"].startswith("Arrêt") and any(abs(m["focus"] - x["i"]) < 120 for x in sauves))]
+    for x in sauves:
+        moments.append({"kind": "occasion", "score": x["score"], "start": max(0, x["i"] - 180), "focus": x["i"], "end": min(mt.n - 1, x["i"] + 90),
+                        "label": "Arrêt — " + mt.name(x["shooter"]) + " / arrêt de " + mt.name(x["pid"]),
+                        "why": "arrêt, balle à %.1f à %d images du but" % (x["speed"], x["steps"]), "team": x["team"]})
     goal_frames = [(g["i"], g["team"]) for g in gl]
     ms = [x for x in ms if not any(0 <= gi - x["i"] < 5 * FPS and gt == x["team"] for gi, gt in goal_frames)]
     for x in ms:

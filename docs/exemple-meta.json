@@ -1,7 +1,65 @@
 {
  "etape": "DEMI-FINALE",
- "domicile": {"id": 92, "nom": "Les Orphelins Sans Club", "tag": "OSC", "couleur": "#00268A"},
- "exterieur": {"id": 91, "nom": "AS Moneycoco", "tag": "ASM", "couleur": "#9E1B11"},
- "extras": 2,
- "replays": [7]
+ "domicile": {
+  "id": 92,
+  "nom": "Les Orphelins Sans Club",
+  "tag": "OSC",
+  "couleur": "#00268A"
+ },
+ "exterieur": {
+  "id": 91,
+  "nom": "AS Moneycoco",
+  "tag": "ASM",
+  "couleur": "#9E1B11"
+ },
+ "extras": 5,
+ "limites": {
+  "occasion": 4,
+  "dribble": 0,
+  "feinte": 0
+ },
+ "marges": {
+  "but": {
+   "avant": 5.0,
+   "apres": 2.4
+  },
+  "occasion": {
+   "avant": 3.2,
+   "apres": 2.4
+  },
+  "fallait_frapper": {
+   "avant": 3.0,
+   "apres": 4.3
+  }
+ },
+ "replays": [
+  2,
+  3,
+  7
+ ],
+ "fin": 5.3,
+ "reglages": {
+  "13": {
+   "avant": 4.2,
+   "apres": 2.0
+  },
+  "14": {
+   "avant": 4.0
+  },
+  "17": {
+   "avant": 1.4
+  },
+  "19": {
+   "avant": 4.4
+  },
+  "20": {
+   "avant": 4.9
+  },
+  "6": {
+   "apres": 1.5
+  },
+  "11": {
+   "apres": 1.3
+  }
+ }
 }
