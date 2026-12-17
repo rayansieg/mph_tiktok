@@ -66,3 +66,9 @@ python3 moteur/mixage.py dossier/plan.json dossier travail/video.mp4 resume.mp4
 ## Accroche
 
 `"accroche": true` dans la configuration du match ouvre la vidéo sur une action coupée juste avant son dénouement, score masqué (« ? - ? »). Le moteur prend le but décisif le plus tardif (égalisation ou prise d'avantage), montre 3 s d'approche, fige l'image 0,3 s avant le but, puis enchaîne sur le résumé.
+
+## Mise en contexte : tableau de phase finale
+
+- `python3 moteur/tableau.py <matchs de phase finale du site>.json <dossier des logos> <id du match> tableau.json` prépare le tableau tel qu'il était avant le match : résultats des tours précédents, match du jour mis en avant, suite du tableau en attente. Les logos sont réduits et intégrés au fichier.
+- `"tableau": "tableau.json"` dans la configuration du match ajoute l'écran après l'accroche (`duree_contexte`, 4,5 s par défaut). L'écran reprend l'affichage du site (`knockout-stage-view.tsx` et `match-card.tsx` de `mph`) : cartes de match, vainqueur en gras orange, tirs au but sous le score, titres de tour en majuscules.
+- L'accroche se fige deux images avant la dernière frappe qui mène au but, pour ne pas montrer une balle déjà partie vers la cage.

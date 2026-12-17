@@ -62,6 +62,25 @@ body { font-family: "MPH Match", sans-serif; color: #fff; }
 #sous span.dit { opacity: 1; }
 #sous span.actif { color: var(--extra); opacity: 1; }
 
+#contexte { position: absolute; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center; padding: 0 60px 40px; gap: 30px;
+  background: oklch(0.2303 0.0562 273.8097); color: oklch(0.9842 0.0034 247.8575); font-style: normal; font-weight: 500; }
+#contexte.show { display: flex; }
+#contexte .tete { display: flex; flex-direction: column; align-items: center; gap: 18px; margin-bottom: 18px; }
+#contexte .tete img { height: 120px; }
+#contexte .tete .etape { padding: 8px 34px; border-radius: 999px; background: oklch(0.6866 0.2060 36.4134); font-style: italic; font-weight: 800; font-size: 40px; letter-spacing: .12em; }
+#contexte h4 { align-self: flex-start; margin: 18px 0 0; font-size: 30px; font-weight: 600; text-transform: uppercase; color: oklch(0.7107 0.0351 256.7878); letter-spacing: .02em; }
+#contexte .match { position: relative; width: 100%; box-sizing: border-box; display: grid; grid-template-columns: 1fr 190px 1fr; align-items: center; gap: 18px; padding: 20px 24px;
+  border-radius: 24px; border: 2px solid oklch(0.3717 0.0392 257.2870); background: oklch(0.3006 0.0623 273.3169); font-size: 34px; box-shadow: 0 2px 6px rgba(0,0,0,.18); }
+#contexte .match.attente { opacity: .6; }
+#contexte .match.courant { opacity: 1; border: 4px solid oklch(0.6866 0.2060 36.4134); }
+#contexte .eq { display: flex; align-items: center; gap: 16px; min-width: 0; line-height: 1.12; }
+#contexte .eq.ext { justify-content: flex-end; text-align: right; }
+#contexte .eq img { width: 62px; height: 62px; object-fit: contain; flex: none; }
+#contexte .eq.gagne { font-weight: 800; color: oklch(0.6866 0.2060 36.4134); }
+#contexte .sc { text-align: center; font-weight: 700; font-size: 38px; line-height: 1.1; }
+#contexte .sc small { display: block; font-size: 22px; font-weight: 500; color: oklch(0.7107 0.0351 256.7878); white-space: nowrap; }
+#contexte .badge { position: absolute; top: -20px; right: -10px; padding: 4px 18px; border-radius: 999px; background: oklch(0.6866 0.2060 36.4134); font-size: 22px; font-weight: 800; letter-spacing: .08em; }
+
 #final { position: absolute; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 40px;
   background: rgba(21,26,55,.86); font-style: italic; font-weight: 800; }
 #final.show { display: flex; }
@@ -98,6 +117,7 @@ body { font-family: "MPH Match", sans-serif; color: #fff; }
 </div>
 <div id="caption"><span class="pill" id="cap-pill"></span><span class="text" id="cap-text"></span><span class="sub" id="cap-sub"></span></div>
 <div id="sous"></div>
+<div id="contexte"></div>
 <div id="final">
   <img src="logo.webp" alt="">
   <span class="stage" id="final-stage"></span>
@@ -140,8 +160,42 @@ window.setup = async function (recs, meta) {
   $('away-tag').textContent = meta.awayTag;
   $('stage-name').textContent = meta.stage;
   $('final-stage').textContent = meta.stage;
+  if (meta.tableau) construireTableau(meta);
   return Object.keys(recs).length;
 };
+
+function equipe(nom, logoSrc, gagne, ext) {
+  const d = document.createElement('div');
+  d.className = 'eq' + (ext ? ' ext' : '') + (gagne ? ' gagne' : '');
+  const n = document.createElement('span');
+  n.textContent = nom;
+  const parts = [n];
+  if (logoSrc) { const im = document.createElement('img'); im.src = logoSrc; if (ext) parts.push(im); else parts.unshift(im); }
+  d.append(...parts);
+  return d;
+}
+
+function construireTableau(meta) {
+  const c = $('contexte');
+  const tete = document.createElement('div');
+  tete.className = 'tete';
+  const im = document.createElement('img'); im.src = 'logo.webp';
+  const et = document.createElement('span'); et.className = 'etape'; et.textContent = meta.stage;
+  tete.append(im, et);
+  c.append(tete);
+  for (const col of meta.tableau.colonnes) {
+    const h = document.createElement('h4'); h.textContent = col.titre; c.append(h);
+    for (const m of col.matchs) {
+      const d = document.createElement('div');
+      d.className = 'match' + (m.courant ? ' courant' : (m.joue ? '' : ' attente'));
+      const sc = document.createElement('div'); sc.className = 'sc'; sc.textContent = m.score;
+      if (m.tab) { const sm = document.createElement('small'); sm.textContent = m.tab; sc.append(sm); }
+      d.append(equipe(m.home, m.homeLogo, m.gagnant === 'home', false), sc, equipe(m.away, m.awayLogo, m.gagnant === 'away', true));
+      if (m.courant) { const b = document.createElement('span'); b.className = 'badge'; b.textContent = meta.tableau.badge; d.append(b); }
+      c.append(d);
+    }
+  }
+}
 
 function choisir(id) { const l = lecteurs[id]; reader = l.rd; renderer = l.rn; }
 
@@ -194,6 +248,8 @@ window.draw = function (s) {
     $('cap-pill').style.background = c.color || 'var(--orange)';
     $('caption').style.opacity = c.alpha; $('caption').style.translate = '0 ' + ((1 - c.alpha) * 24) + 'px';
   }
+  $('contexte').className = s.contexte ? 'show' : '';
+  if (s.contexte) $('contexte').style.opacity = s.contexte.alpha;
   const so = s.sous;
   const el = $('sous');
   el.className = so ? 'show ' + so.pos : '';

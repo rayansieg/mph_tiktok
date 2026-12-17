@@ -5,6 +5,11 @@ import sys
 EN = [
     (r"^BUT CONTRE SON CAMP$", "OWN GOAL"),
     (r"^BUT !$", "GOAL!"),
+    (r"^QUARTS DE FINALE$", "QUARTER-FINALS"),
+    (r"^DEMI-FINALES$", "SEMI-FINALS"),
+    (r"^CE MATCH$", "THIS MATCH"),
+    (r"^Vainqueur demi (\d)$", r"Winner semi-final \1"),
+    (r"^t\.a\.b\. ", "pens "),
     (r"^LE MOMENT DU MATCH$", "THE MOMENT OF THE MATCH"),
     (r"^FIN DU MATCH$", "FULL TIME"),
     (r"^QUEL ARRÊT$", "WHAT A SAVE"),

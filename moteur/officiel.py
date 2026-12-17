@@ -208,8 +208,10 @@ def accroche(b, mo, noms):
     p = mo["piste"]
     focus = p.idx(mo["frame"])
     b.tl = p
-    i0 = max(0, focus - int(3.4 * FPS_SIM))
-    i1 = max(i0 + 1, focus - int(0.3 * FPS_SIM))
+    mt = analyse.Match(p.m, sorted(p.side)[0])
+    frappes = [t["i"] for t in analyse.touches(mt) if t["i"] < focus - 3]
+    i1 = max(1, (frappes[-1] if frappes and focus - frappes[-1] < 3 * FPS_SIM else focus - int(0.8 * FPS_SIM)) - 2)
+    i0 = max(0, i1 - int(3.2 * FPS_SIM))
     cam = plan.Camera(p)
     path = cam.path(i0, i1, lambda i: plan.VIEW_CLOSE if i >= i1 - 70 else plan.VIEW_BASE)
     cap = {"pill": "LE MOMENT DU MATCH", "text": "%s  ? - ?  %s" % (noms[0], noms[1]), "sub": "%de" % p.minute(focus), "alpha": 1.0, "color": None}
@@ -222,7 +224,18 @@ def accroche(b, mo, noms):
     b.hold(i1, int(1.0 * FPS_OUT), path, cap, masque)
     for st in b.frames[n0:]:
         st["rec"] = p.rec
-    return (i1 - i0) / FPS_SIM
+
+
+def contexte(b, rc, duree):
+    p = rc.pistes[0]
+    b.tl = p
+    path = plan.Camera(p).path(0, 1, lambda i: plan.VIEW_WIDE)
+    n = int(duree * FPS_OUT)
+    n0 = len(b.frames)
+    b.segments.append({"t": round(b.t(), 2), "kind": "contexte", "label": "tableau"})
+    b.hold(0, n, path, None, lambda st, k: st.update({"contexte": {"alpha": round(min(1.0, k / 5, (n - k) / 5), 3)}}))
+    for st in b.frames[n0:]:
+        st["rec"] = p.rec
 
 
 def tirs_au_but(b, rc, noms, reglages, base):
@@ -287,6 +300,9 @@ def main():
         mo = choix_accroche(liste)
         if mo:
             accroche(b, mo, noms)
+    tableau = json.load(open(meta["tableau"])) if meta.get("tableau") else None
+    if tableau:
+        contexte(b, rc, meta.get("duree_contexte", 4.5))
     for k, mo in enumerate(liste):
         mo.update(meta.get("marges", {}).get(mo["kind"], {}))
         mo.update(reglages.get(str(k), {}))
@@ -326,7 +342,7 @@ def main():
         hh["popA"] = round(max(0.0, 1 - since["a"] / 24), 3)
         prev = hh
     out = {"frames": b.frames, "segments": b.segments, "fps": FPS_OUT, "recs": sorted({st["rec"] for st in b.frames}),
-           "meta": {"homeTag": noms[0], "awayTag": noms[1], "stage": meta["etape"]}}
+           "meta": {"homeTag": noms[0], "awayTag": noms[1], "stage": meta["etape"], "tableau": tableau}}
     json.dump(out, open(sortie, "w"))
     print("images", len(b.frames), "durée %.1f s" % (len(b.frames) / FPS_OUT))
     for s in b.segments:

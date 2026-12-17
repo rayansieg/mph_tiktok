@@ -62,5 +62,6 @@
    "apres": 1.3
   }
  },
- "accroche": true
+ "accroche": true,
+ "tableau": "tableau.json"
 }
