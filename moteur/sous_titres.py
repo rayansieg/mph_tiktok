@@ -39,7 +39,42 @@ def groupes(mots):
     return [g for g in out + [cur] if g]
 
 
+def morceaux(texte, limite=26):
+    out, cur = [], []
+    for mot in texte.split():
+        if cur and len(" ".join(cur + [mot])) > limite:
+            out.append(cur)
+            cur = []
+        cur.append(mot)
+    if cur:
+        out.append(cur)
+    return out
+
+
+def phrases(plan, lignes, pos):
+    fps = plan["fps"]
+    frames = plan["frames"]
+    for st in frames:
+        st.pop("sous", None)
+    for n, ligne in enumerate(lignes):
+        fin = ligne["a"] if n + 1 == len(lignes) else min(ligne["a"], lignes[n + 1]["de"])
+        parts = morceaux(ligne["texte"])
+        poids = [len(" ".join(x)) for x in parts]
+        t = ligne["de"]
+        for part, w in zip(parts, poids):
+            duree = (fin - ligne["de"]) * w / sum(poids)
+            for i in range(max(0, int(t * fps + 0.999)), min(len(frames), int((t + duree) * fps + 0.999))):
+                if not frames[i].get("final"):
+                    frames[i]["sous"] = {"mots": part, "actif": len(part), "pop": 0, "alpha": round(min(1.0, (i / fps - t) / 0.08 + 0.4), 3), "pos": pos}
+            t += duree
+
+
 def main():
+    if sys.argv[3] == "phrases":
+        plan = json.load(open(sys.argv[1]))
+        phrases(plan, json.load(open(sys.argv[2])), "terrain")
+        json.dump(plan, open(sys.argv[4], "w"))
+        return
     plan = json.load(open(sys.argv[1]))
     voix = json.load(open(sys.argv[2]))
     pos = {"remplace": "carte", "ajoute": "terrain"}[sys.argv[3]]

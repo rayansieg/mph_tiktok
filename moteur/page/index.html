@@ -101,7 +101,7 @@ body { font-family: "MPH Match", sans-serif; color: #fff; }
 <div id="final">
   <img src="logo.webp" alt="">
   <span class="stage" id="final-stage"></span>
-  <span class="pill">FIN DU MATCH</span>
+  <span class="pill" id="final-pill">FIN DU MATCH</span>
   <div class="teams"><span class="side l" id="final-home"></span><div class="big"><div id="final-sh"></div><div id="final-sa"></div></div><span class="side r" id="final-away"></span></div>
   <div class="scorers"><div class="list" id="final-lh"></div><div class="list r" id="final-la"></div></div>
 </div>
@@ -219,6 +219,7 @@ window.draw = function (s) {
   $('final').classList.toggle('show', !!fin);
   if (fin) {
     if (fin.note) $('final-stage').textContent = fin.note;
+    if (fin.titre) $('final-pill').textContent = fin.titre;
     $('final-home').textContent = fin.homeName; $('final-away').textContent = fin.awayName;
     $('final-sh').textContent = fin.home; $('final-sa').textContent = fin.away;
     $('final-sh').style.background = fin.homeColor; $('final-sa').style.background = fin.awayColor;

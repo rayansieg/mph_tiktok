@@ -56,3 +56,9 @@ python3 moteur/mixage.py dossier/plan.json dossier travail/video.mp4 resume.mp4
 
 - `analyse.arrets` repère les arrêts sur la trajectoire de la balle : balle qui file vers le but (dans le cadre, à moins de 50 images de la ligne) et touchée par un défenseur. Le score monte avec la vitesse et la proximité du but.
 - `docs/exemple-meta.json` : `limites` fixe le nombre de moments hors buts par type (`occasion`, `dribble`, `feinte`, `fallait_frapper`), `marges` la durée montrée avant et après l'action par type (`avant`, `apres`, en secondes), `reglages` la même chose pour une séquence précise.
+
+## Version anglaise
+
+- `python3 moteur/langue.py plan.json en plan_en.json` traduit tous les textes à l'écran (titres des cartes, périodes, étape, écran de fin) ; les règles sont dans `langue.py`, une liste par langue.
+- Sous-titres traduits : `docs/exemple-sous-titres-en.json` liste les phrases (`de`, `a` en secondes de la vidéo, `texte`) ; `python3 moteur/sous_titres.py plan_en.json sous_titres_en.json phrases plan_en_st.json` les pose au bas du terrain, découpées en morceaux de 26 caractères au plus.
+- Son du direct en continu : `"continu": true` dans la configuration de la voix, `"gain_sons": 0` pour ne pas doubler les sons du jeu déjà présents dans le direct.

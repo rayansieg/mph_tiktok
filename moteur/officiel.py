@@ -221,7 +221,7 @@ def tirs_au_but(b, rc, noms, reglages, base):
         b.segments.append({"t": round(b.t(), 2), "kind": "tir_au_but", "label": "%s %s" % (tireur, "marque" if marque else "rate")})
         b.play(i0, i1, lambda i: 1.0, path, cap)
         if marque:
-            manque = int((1.6 - (i1 - k["but_i"]) / FPS_SIM) * FPS_OUT)
+            manque = int((1.6 + reg.get("apres", 0) - (i1 - k["but_i"]) / FPS_SIM) * FPS_OUT)
             if manque > 0:
                 b.hold(i1, manque, path, cap(i1, 0))
         for st in b.frames[n0:]:
@@ -258,7 +258,7 @@ def main():
     h, a = rc.score(dern, li)
     th, ta = rc.score_tab(dern, li)
     fin = {"homeName": noms[0], "awayName": noms[1], "home": h, "away": a, "homeColor": meta["domicile"]["couleur"], "awayColor": meta["exterieur"]["couleur"],
-           "homeScorers": [], "awayScorers": [], "alpha": 1, "note": meta["etape"] + (" · T.A.B. %d - %d" % (th, ta) if rc.tab else "")}
+           "homeScorers": [], "awayScorers": [], "alpha": 1, "titre": "FIN DU MATCH", "note": meta["etape"] + (" · T.A.B. %d - %d" % (th, ta) if rc.tab else "")}
     for e in rc.events:
         txt = e["playerName"] + (" (csc)" if e["type"] == "own_goal" else " (pén.)" if e["type"] == "penalty" else "") + " %d'" % e["piste"].minute(e["i"])
         (fin["homeScorers"] if e["benef"] == rc.home else fin["awayScorers"]).append(txt)
