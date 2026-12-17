@@ -40,20 +40,19 @@
  "fin": 5.3,
  "reglages": {
   "13": {
-   "avant": 4.2,
-   "apres": 2.0
+   "avant": 1.5
   },
   "14": {
-   "avant": 4.0
+   "avant": 2.0
   },
   "17": {
-   "avant": 1.4
+   "avant": 0.5
   },
   "19": {
-   "avant": 4.4
+   "avant": 1.0
   },
   "20": {
-   "avant": 4.9
+   "avant": 1.5
   },
   "6": {
    "apres": 1.5

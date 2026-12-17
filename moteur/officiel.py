@@ -192,11 +192,17 @@ def tirs_au_but(b, rc, noms, reglages, base):
         frappes = [t["i"] for t in analyse.touches(mt) if t["kick"]]
         jeu = np.where(p.state == 1)[0]
         tir = frappes[0] if frappes else int(jeu[0]) if len(jeu) else 0
+        vit = np.hypot(p.bvel[:, 0], p.bvel[:, 1])
+        sauts = [int(i) for i in jeu if i >= 2 and vit[i] - vit[i - 2] > 3]
+        if sauts:
+            tir = sauts[0]
         reg = reglages.get(str(base + n), {})
         i0 = max(0, tir - int(0.7 * FPS_SIM))
+        if len(jeu) and np.hypot(*(p.ball[tir] - p.ball[int(jeu[0])])) > 60:
+            i0 = min(i0, max(int(jeu[0]), tir - int(2.0 * FPS_SIM)))
         if "avant" in reg:
             i0 = max(0, i0 - int(reg["avant"] * FPS_SIM))
-        fin = (k["but_i"] + int(0.8 * FPS_SIM)) if k["but_i"] is not None else tir + int(1.8 * FPS_SIM)
+        fin = (k["but_i"] + int(0.8 * FPS_SIM)) if k["but_i"] is not None else tir + int(2.4 * FPS_SIM)
         fin += int(reg.get("apres", 0) * FPS_SIM)
         i1 = min(p.n - 1, fin)
         verdict = k["but_i"] if k["but_i"] is not None else min(p.n - 1, tir + int(1.1 * FPS_SIM))
@@ -214,6 +220,10 @@ def tirs_au_but(b, rc, noms, reglages, base):
         n0 = len(b.frames)
         b.segments.append({"t": round(b.t(), 2), "kind": "tir_au_but", "label": "%s %s" % (tireur, "marque" if marque else "rate")})
         b.play(i0, i1, lambda i: 1.0, path, cap)
+        if marque:
+            manque = int((1.6 - (i1 - k["but_i"]) / FPS_SIM) * FPS_OUT)
+            if manque > 0:
+                b.hold(i1, manque, path, cap(i1, 0))
         for st in b.frames[n0:]:
             st["rec"] = p.rec
 
