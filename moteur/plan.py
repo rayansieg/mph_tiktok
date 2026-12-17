@@ -171,6 +171,34 @@ def team_name(home_scored, names):
     return names[0] if home_scored else names[1]
 
 
+TIR_VITESSE = 9.0
+
+
+def cible_libre(tl, focus, balle, gx, equipe):
+    side = getattr(tl, "side", None)
+    if side is None:
+        return max(-55.0, min(55.0, balle[1] * 0.3))
+    adversaires = [pid for pid, t in side.items() if t != equipe and t != 0]
+    meilleur, choix = -1.0, 0.0
+    for gy in range(-72, 73, 4):
+        dx, dy = gx - balle[0], gy - balle[1]
+        norme = math.hypot(dx, dy) or 1.0
+        libre, k = 1e9, 1
+        while True:
+            parcouru = TIR_VITESSE * (1 - 0.99 ** k) / 0.01
+            if parcouru >= norme or k > 120:
+                break
+            bx, by = balle[0] + dx * parcouru / norme, balle[1] + dy * parcouru / norme
+            for pid in adversaires:
+                pos = tl.pos.get(pid, {}).get(min(tl.n - 1, focus + k))
+                if pos is not None:
+                    libre = min(libre, math.hypot(pos[0] - bx, pos[1] - by))
+            k += 1
+        if libre > meilleur:
+            meilleur, choix = libre, float(gy)
+    return choix
+
+
 def segment(b, tl, cam, mo, names):
     kind = mo["kind"]
     focus = tl.idx(mo["frame"])
@@ -244,7 +272,7 @@ def segment(b, tl, cam, mo, names):
             b.play(i0, focus, lambda i: 1.0, path, None)
             bx, by = tl.ball[focus]
             gx = 700 if mo["team"] == 1 else -700
-            gy = max(-55, min(55, by * 0.3))
+            gy = cible_libre(tl, focus, (float(bx), float(by)), gx, mo["team"])
             b.add_sfx("freeze")
             b.hold(focus, int(1.5 * FPS_OUT), path, {"pill": pill, "text": text, "sub": sub, "alpha": 1.0, "color": "#c9a227"},
                    lambda st, k: st.update({"arrow": [[float(bx), float(by)], [gx, gy]] if k > 4 else None}))
