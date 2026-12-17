@@ -214,10 +214,10 @@ def accroche(b, mo, noms):
     i0 = max(0, i1 - int(3.2 * FPS_SIM))
     cam = plan.Camera(p)
     path = cam.path(i0, i1, lambda i: plan.VIEW_CLOSE if i >= i1 - 70 else plan.VIEW_BASE)
-    cap = {"pill": "LE MOMENT DU MATCH", "text": "%s  ? - ?  %s" % (noms[0], noms[1]), "sub": "%de" % p.minute(focus), "alpha": 1.0, "color": None}
+    cap = {"pill": "LE MOMENT DU MATCH", "text": "%s  ? - ?  %s" % (noms[0], noms[1]), "sub": None, "alpha": 1.0, "color": None}
 
     def masque(st, *_):
-        st["hud"] = dict(st["hud"], home="?", away="?")
+        st["hud"] = dict(st["hud"], home="?", away="?", time="--:--", period="", progress=0)
     n0 = len(b.frames)
     b.segments.append({"t": round(b.t(), 2), "kind": "accroche", "label": mo["label"]})
     b.play(i0, i1, lambda i: 1.0, path, None, masque, flash_in=False)
