@@ -9,6 +9,7 @@ EN = [
     (r"^DEMI-FINALES$", "SEMI-FINALS"),
     (r"^CE MATCH$", "THIS MATCH"),
     (r"^Vainqueur demi (\d)$", r"Winner semi-final \1"),
+    (r"^Vainqueur quart (\d)$", r"Winner quarter-final \1"),
     (r"^t\.a\.b\. ", "pens "),
     (r"^LE MOMENT DU MATCH$", "THE MOMENT OF THE MATCH"),
     (r"^FIN DU MATCH$", "FULL TIME"),

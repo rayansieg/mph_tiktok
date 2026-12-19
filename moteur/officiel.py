@@ -6,6 +6,7 @@ import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import analyse
+import parole
 import plan
 
 FPS_SIM = plan.FPS_SIM
@@ -219,7 +220,7 @@ def accroche(b, mo, noms):
     def masque(st, *_):
         st["hud"] = dict(st["hud"], home="?", away="?", time="--:--", period="", progress=0)
     n0 = len(b.frames)
-    b.segments.append({"t": round(b.t(), 2), "kind": "accroche", "label": mo["label"]})
+    b.segments.append({"t": round(b.t(), 2), "kind": "accroche", "label": mo["label"], "voix": round((i1 - i0) / FPS_SIM, 2)})
     b.play(i0, i1, lambda i: 1.0, path, None, masque, flash_in=False)
     b.hold(i1, int(1.0 * FPS_OUT), path, cap, masque)
     for st in b.frames[n0:]:
@@ -232,13 +233,13 @@ def contexte(b, rc, duree):
     path = plan.Camera(p).path(0, 1, lambda i: plan.VIEW_WIDE)
     n = int(duree * FPS_OUT)
     n0 = len(b.frames)
-    b.segments.append({"t": round(b.t(), 2), "kind": "contexte", "label": "tableau"})
+    b.segments.append({"t": round(b.t(), 2), "kind": "contexte", "label": "tableau", "voix": 0})
     b.hold(0, n, path, None, lambda st, k: st.update({"contexte": {"alpha": round(min(1.0, k / 5, (n - k) / 5), 3)}}))
     for st in b.frames[n0:]:
         st["rec"] = p.rec
 
 
-def tirs_au_but(b, rc, noms, reglages, base):
+def tirs_au_but(b, rc, noms, reglages, base, voix=None):
     for n, k in enumerate(rc.tab):
         p = k["piste"]
         mt = analyse.Match(p.m, sorted(p.side)[0])
@@ -253,6 +254,9 @@ def tirs_au_but(b, rc, noms, reglages, base):
         i0 = max(0, tir - int(0.7 * FPS_SIM))
         if len(jeu) and np.hypot(*(p.ball[tir] - p.ball[int(jeu[0])])) > 60:
             i0 = min(i0, max(int(jeu[0]), tir - int(2.0 * FPS_SIM)))
+        if voix and str(base + n) not in reglages:
+            fin0 = (k["but_i"] + int(0.8 * FPS_SIM)) if k["but_i"] is not None else tir + int(2.4 * FPS_SIM)
+            reg = {"avant": voix.avant(p.rec, int(p.frame[i0]), 3.5), "apres": voix.apres(p.rec, int(p.frame[min(p.n - 1, fin0)]), 1.5)}
         if "avant" in reg:
             i0 = max(0, i0 - int(reg["avant"] * FPS_SIM))
         fin = (k["but_i"] + int(0.8 * FPS_SIM)) if k["but_i"] is not None else tir + int(2.4 * FPS_SIM)
@@ -289,8 +293,11 @@ def main():
     rc = Rencontre(officiel, dossier, meta)
     noms = [meta["domicile"]["tag"], meta["exterieur"]["tag"]]
     liste = buts(rc)
-    for k in meta.get("replays", []):
-        liste[k]["replay"] = True
+    direct = meta.get("direct")
+    voix = parole.Parole(direct["audio"], direct["calage"]) if direct else None
+    if meta.get("replays") != "auto":
+        for k in meta.get("replays", []):
+            liste[k]["replay"] = True
     pris, cands = extras(rc, meta.get("extras", 2), meta.get("limites", {}))
     liste += pris
     liste.sort(key=lambda mo: (mo["piste"].ordre, mo["frame"]))
@@ -305,14 +312,27 @@ def main():
         contexte(b, rc, meta.get("duree_contexte", 4.5))
     for k, mo in enumerate(liste):
         mo.update(meta.get("marges", {}).get(mo["kind"], {}))
+        if voix and mo["kind"] in ("but", "occasion", "fallait_frapper"):
+            rec = mo["piste"].rec
+            avant, apres = mo.get("avant", 3.8 if mo["kind"] == "but" else 2.4), mo.get("apres", 1.1)
+            mo["avant"] = avant + voix.avant(rec, mo["frame"] - avant * 60, 2.0)
+            if mo["kind"] == "but":
+                mo["besoin"] = voix.besoin(rec, mo["frame"] + apres * 60)
+            else:
+                mo["apres"] = apres + voix.apres(rec, mo["frame"] + apres * 60, 2.5)
         mo.update(reglages.get(str(k), {}))
+    if meta.get("replays") == "auto":
+        besoins = sorted([mo for mo in liste if mo["kind"] == "but" and mo.get("besoin", 0) >= 1.5], key=lambda mo: -mo["besoin"])
+        for mo in besoins[:meta.get("replays_max", 3)]:
+            mo["replay"] = True
+    for mo in liste:
         p = mo["piste"]
         b.tl = p
         n0 = len(b.frames)
         plan.segment(b, p, plan.Camera(p), {k: v for k, v in mo.items() if k != "piste"}, noms)
         for st in b.frames[n0:]:
             st["rec"] = p.rec
-    tirs_au_but(b, rc, noms, reglages, len(liste))
+    tirs_au_but(b, rc, noms, reglages, len(liste), voix)
     dern = rc.pistes[-1]
     li = dern.n - 1
     h, a = rc.score(dern, li)

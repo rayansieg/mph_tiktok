@@ -72,3 +72,16 @@ python3 moteur/mixage.py dossier/plan.json dossier travail/video.mp4 resume.mp4
 - `python3 moteur/tableau.py <matchs de phase finale du site>.json <dossier des logos> <id du match> tableau.json` prépare le tableau tel qu'il était avant le match : résultats des tours précédents, match du jour mis en avant, suite du tableau en attente. Les logos sont réduits et intégrés au fichier.
 - `"tableau": "tableau.json"` dans la configuration du match ajoute l'écran après l'accroche (`duree_contexte`, 4,5 s par défaut). L'écran reprend l'affichage du site (`knockout-stage-view.tsx` et `match-card.tsx` de `mph`) : cartes de match, vainqueur en gras orange, tirs au but sous le score, titres de tour en majuscules.
 - L'accroche se fige deux images avant la dernière frappe qui mène au but, pour ne pas montrer une balle déjà partie vers la cage.
+
+## Tout automatique
+
+`python3 moteur/auto.py <id du match> <dossier de travail> sortie.mp4 [--langue en] [--audio fichier] [--sans-commentaire] [--reglages fichier.json]` fait tout sans intervention :
+
+1. `donnees.py` lit le site : équipes, noms courts, couleurs, étape, pistes, événements, recs, tableau de phase finale et logos.
+2. `direct.py` retrouve la rediffusion Twitch du match par son titre et en télécharge le son (`--audio` pour fournir un enregistrement, par exemple celui de la cabine du studio).
+3. `calage.py` place chaque rec dans le son : recherche des frappes pour les mi-temps et prolongations, puis chaîne ordonnée pour les tirs au but (frappe du tireur, son de but présent ou absent, écart borné entre deux tirs).
+4. `parole.py` repère les silences du commentaire et allonge chaque séquence jusqu'à la pause la plus proche, dans des limites fixées ; les ralentis vont aux buts où le commentaire continue le plus longtemps après le but (`replays_max`).
+5. `tableau.py` montre le tableau tel qu'il était avant le match : tours précédents joués, même tour et suite en attente.
+6. Plan, traduction des textes, rendu, mixage avec le son du direct en continu.
+
+Sans son exploitable, la vidéo sort avec les sons du jeu. Les valeurs par défaut sont dans `REGLAGES` de `auto.py`. Variables : `MPH_SITE`, `MPH_TWITCH`, `CHROME_PATH`.
