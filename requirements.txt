@@ -1,2 +1,6 @@
 numpy
 Pillow
+faster-whisper
+sentencepiece
+ctranslate2
+yt-dlp

@@ -33,7 +33,7 @@ const [, , replayPath, planPath, outPath, onlyFrames] = process.argv;
     await page.evaluate((st) => window.draw(st), frames[n]);
     const img = await page.screenshot({ type: 'jpeg', quality: 92 });
     if (!ff.stdin.write(img)) await new Promise((r) => ff.stdin.once('drain', r));
-    if (n % 300 === 0) console.error('image', n, '/', frames.length, Math.round((Date.now() - t0) / 1000) + 's');
+    if (n % 100 === 0) console.error('image', n, '/', frames.length, Math.round((Date.now() - t0) / 1000) + 's');
   }
   ff.stdin.end();
   await new Promise((r) => ff.on('close', r));
