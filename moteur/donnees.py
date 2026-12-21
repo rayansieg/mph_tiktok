@@ -9,6 +9,10 @@ ETAPES = {"Quart": "QUART DE FINALE", "Demi": "DEMI-FINALE", "Finale": "FINALE"}
 ICI = os.path.dirname(os.path.abspath(__file__))
 
 
+class Signalee(RuntimeError):
+    pass
+
+
 def lire(chemin, binaire=False):
     r = subprocess.run(["curl", "-sS", "--fail", "-L", "--max-time", "120", SITE + chemin], capture_output=True)
     if r.returncode != 0:
@@ -54,10 +58,18 @@ def etape(type_match):
 
 def charger(match_id, dossier):
     os.makedirs(dossier, exist_ok=True)
-    page = flux(lire("/resultats/%d" % match_id))
-    match = next(o for o in objets(page, "homeTeamId") if o.get("id") == match_id)
+    try:
+        page = flux(lire("/resultats/%d" % match_id))
+        match = next(o for o in objets(page, "homeTeamId") if o.get("id") == match_id)
+    except (RuntimeError, StopIteration):
+        raise Signalee("Match %d introuvable sur le site." % match_id) from None
     equipes = {o["id"]: o for o in objets(page, "shortName") if "homeColor" in o}
-    officiel = json.loads(lire("/api/matches/%d/replay" % match_id))
+    try:
+        officiel = json.loads(lire("/api/matches/%d/replay" % match_id))
+    except RuntimeError:
+        raise Signalee("Ce match n'a pas de replay sur le site : sa feuille n'est pas validée, ou elle l'a été sans enregistrement.") from None
+    if not officiel.get("files"):
+        raise Signalee("Ce match n'a aucun enregistrement sur le site.")
     json.dump(officiel, open(os.path.join(dossier, "officiel.json"), "w"))
     for f in officiel["files"]:
         rec = os.path.join(dossier, "%s.hbr2" % f["id"])

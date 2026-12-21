@@ -11,6 +11,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 ICI = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(ICI, "..", "moteur"))
 import auto
+import donnees
 
 DONNEES = os.environ.get("RESUMES_DONNEES", os.path.join(ICI, "..", "donnees"))
 CLE = os.environ.get("RESUMES_API_KEY", "")
@@ -85,9 +86,12 @@ def traiter(ident, phase):
         auto.rendre(travail, chemin(ident, "resume.mp4"), suivre(resume))
         resume.update(etat="termine", etape="terminé", avancement=1.0, taille=os.path.getsize(chemin(ident, "resume.mp4")))
         ecrire(resume)
+    except donnees.Signalee as erreur:
+        resume.update(etat="erreur", erreur=str(erreur))
+        ecrire(resume)
     except Exception as erreur:
         traceback.print_exc()
-        resume.update(etat="erreur", erreur=str(erreur)[:800])
+        resume.update(etat="erreur", erreur="La fabrication a échoué pendant l'étape « %s »." % resume.get("etape"), detail=str(erreur)[:1500])
         ecrire(resume)
 
 
